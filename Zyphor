@@ -1,0 +1,4617 @@
+```react
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import {
+  getAuth,
+  signInWithCustomToken,
+  signInAnonymously,
+  onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  sendPasswordResetEmail,
+  updateProfile
+} from 'firebase/auth';
+import {
+  getFirestore,
+  collection,
+  doc,
+  setDoc,
+  getDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  serverTimestamp
+} from 'firebase/firestore';
+import {
+  Home,
+  Users,
+  MessageSquare,
+  HelpCircle,
+  Lightbulb,
+  BookOpen,
+  GraduationCap,
+  Megaphone,
+  Mail,
+  User,
+  Info,
+  Phone,
+  LogIn,
+  LogOut,
+  Shield,
+  Search,
+  Plus,
+  Heart,
+  Share2,
+  Flag,
+  CheckCircle2,
+  Send,
+  Menu,
+  X,
+  ArrowRight,
+  Sparkles,
+  Globe,
+  Layers,
+  Award,
+  AlertTriangle,
+  Ban,
+  Trash2,
+  Edit3,
+  ExternalLink,
+  Image as ImageIcon,
+  Lock,
+  UserCheck,
+  Bell,
+  ChevronRight,
+  Bookmark,
+  Filter
+} from 'lucide-react';
+
+// ============================================================================
+// FIREBASE INITIALIZATION & STRICT ARTIFACT PATH HELPERS
+// ============================================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyByh0g9LcRgGEAPmAEKkCd8M5Qpf7XAMWk",
+  authDomain: "zyphor-55a3b.firebaseapp.com",
+  projectId: "zyphor-55a3b",
+  storageBucket: "zyphor-55a3b.firebasestorage.app",
+  messagingSenderId: "139760946478",
+  appId: "1:139760946478:web:1fb656fa5cd1b08bdbfebf",
+  measurementId: "G-8RHH3DM6SW"
+};
+
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'zyphor-sheba-academy';
+
+// Strict Rule 1 Helper: /artifacts/{appId}/public/data/{collectionName}
+const publicCol = (name) => collection(db, 'artifacts', appId, 'public', 'data', name);
+const publicDoc = (name, id) => doc(db, 'artifacts', appId, 'public', 'data', name, id);
+
+/**
+ * OWNER & ADMIN INVITE CODE CONFIGURATION:
+ * - Primary Owner email automatically receives protected Super Admin privileges on registration & login.
+ * - Default fallback Admin Invite Code is `SHEBA-ADMIN-2026`, and can be rotated dynamically
+ *   from the Admin Dashboard (stored in Firestore at `/artifacts/{appId}/public/data/settings/adminConfig`).
+ */
+const OWNER_EMAIL = 'forallking358@gmail.com';
+const DEFAULT_ADMIN_INVITE_CODE = 'SHEBA-ADMIN-2026';
+
+const isOwnerAccount = (userOrEmail) => {
+  const emailStr =
+    typeof userOrEmail === 'string'
+      ? userOrEmail
+      : userOrEmail?.email || '';
+  return emailStr.trim().toLowerCase() === OWNER_EMAIL;
+};
+
+// Official Pre-seeded Study Group Definitions (Synced cleanly if collection is empty)
+const OFFICIAL_STUDY_GROUPS = [
+  { id: 'grp_math', name: 'Mathematics', subject: 'Mathematics', description: 'Algebra, calculus, geometry, statistics, and problem-solving workshops.' },
+  { id: 'grp_english', name: 'English', subject: 'English', description: 'Literature analysis, academic writing, rhetoric, and communication fluency.' },
+  { id: 'grp_physics', name: 'Physics', subject: 'Physics', description: 'Classical mechanics, electromagnetism, thermodynamics, and quantum concepts.' },
+  { id: 'grp_chemistry', name: 'Chemistry', subject: 'Chemistry', description: 'Organic, inorganic, physical chemistry, lab insights, and molecular structures.' },
+  { id: 'grp_biology', name: 'Biology', subject: 'Biology', description: 'Cellular biology, genetics, ecology, human anatomy, and life sciences.' },
+  { id: 'grp_cs', name: 'Computer Science', subject: 'Computer Science', description: 'Algorithms, software engineering, artificial intelligence, and web development.' },
+  { id: 'grp_history', name: 'History', subject: 'History', description: 'World civilizations, historical research, primary sources, and cultural heritage.' },
+  { id: 'grp_geography', name: 'Geography', subject: 'Geography', description: 'Physical landscapes, geopolitics, climate systems, and cartography.' },
+  { id: 'grp_gk', name: 'General Knowledge', subject: 'General Knowledge', description: 'Interdisciplinary curiosity, current affairs, critical thinking, and trivia.' }
+];
+
+const COMMUNITY_CATEGORIES = [
+  'All',
+  'General Discussion',
+  'Education',
+  'Technology',
+  'Science',
+  'Creativity',
+  'Student Life',
+  'Career'
+];
+
+const IDEA_CATEGORIES = [
+  'New Ideas',
+  'School Improvement Suggestions',
+  'Creative Projects',
+  'Technology Innovations',
+  'Community Initiatives'
+];
+
+const TEACHER_CATEGORIES = [
+  'Teaching Tips',
+  'Learning Resources',
+  'Educational Articles',
+  'Teacher Discussions',
+  'Student Support'
+];
+
+const ANNOUNCEMENT_CATEGORIES = [
+  'School Announcements',
+  'Educational Events',
+  'Examination Updates',
+  'Important Notices',
+  'Community News'
+];
+
+// ============================================================================
+// CUSTOM BRANDING & EDUCATIONAL VECTOR ILLUSTRATIONS
+// ============================================================================
+const ZyphorLogo = ({ lightText = false, compact = false }) => (
+  <div className="flex items-center gap-3 select-none">
+    <div className="relative flex-shrink-0 w-10 h-10 rounded-xl bg-gradient-to-br from-[#7957FF] via-[#5E3BEE] to-[#10152D] p-0.5 shadow-lg shadow-[#7957FF]/25">
+      <div className="w-full h-full bg-[#10152D] rounded-[10px] flex items-center justify-center">
+        <svg viewBox="0 0 36 36" className="w-6 h-6" fill="none">
+          <path d="M8 10H28L13 26H28" stroke="url(#zyphorGrad)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="27" cy="10" r="2.5" fill="#7957FF" />
+          <circle cx="9" cy="26" r="2.5" fill="#A78BFA" />
+          <defs>
+            <linearGradient id="zyphorGrad" x1="8" y1="10" x2="28" y2="26" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#FFFFFF" />
+              <stop offset="0.55" stopColor="#A78BFA" />
+              <stop offset="1" stopColor="#7957FF" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+    </div>
+    <div className="flex flex-col">
+      <div className="flex items-center gap-1.5">
+        <span className={`font-extrabold tracking-tight text-xl leading-none ${lightText ? 'text-white' : 'text-[#10152D]'}`}>
+          ZYPHOR
+        </span>
+        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#7957FF]/15 text-[#7957FF]">
+          EDU
+        </span>
+      </div>
+      {!compact && (
+        <span className={`text-[10px] font-semibold tracking-wider uppercase mt-0.5 ${lightText ? 'text-slate-300' : 'text-slate-500'}`}>
+          An Education Community by <strong className={lightText ? 'text-white' : 'text-[#10152D]'}>SHEBA ACADEMY</strong>
+        </span>
+      )}
+    </div>
+  </div>
+);
+
+const HeroIllustration = () => (
+  <svg viewBox="0 0 520 420" className="w-full h-auto max-w-lg mx-auto drop-shadow-2xl" fill="none">
+    <defs>
+      <linearGradient id="heroCardGrad" x1="0" y1="0" x2="520" y2="420" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#1B2246" />
+        <stop offset="1" stopColor="#10152D" />
+      </linearGradient>
+      <linearGradient id="purpleGlow" x1="120" y1="60" x2="400" y2="360" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#7957FF" stopOpacity="0.45" />
+        <stop offset="1" stopColor="#3B82F6" stopOpacity="0.1" />
+      </linearGradient>
+    </defs>
+    {/* Ambient Orbit Rings */}
+    <circle cx="260" cy="210" r="175" stroke="url(#purpleGlow)" strokeWidth="1.5" strokeDasharray="6 6" />
+    <circle cx="260" cy="210" r="130" stroke="#7957FF" strokeOpacity="0.25" strokeWidth="1.5" />
+
+    {/* Central Knowledge Hub Card */}
+    <rect x="115" y="75" width="290" height="260" rx="24" fill="url(#heroCardGrad)" stroke="#7957FF" strokeOpacity="0.4" strokeWidth="2" />
+    {/* Window Header */}
+    <circle cx="143" cy="102" r="5" fill="#EF4444" fillOpacity="0.8" />
+    <circle cx="160" cy="102" r="5" fill="#F59E0B" fillOpacity="0.8" />
+    <circle cx="177" cy="102" r="5" fill="#10B981" fillOpacity="0.8" />
+    <rect x="210" y="96" width="165" height="12" rx="6" fill="#28315E" />
+
+    {/* Academic Graph & Idea Nodes */}
+    <rect x="140" y="128" width="240" height="72" rx="14" fill="#202852" />
+    <circle cx="172" cy="164" r="18" fill="#7957FF" />
+    <path d="M165 164L170 169L180 159" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="204" y="150" width="140" height="10" rx="5" fill="#FFFFFF" fillOpacity="0.9" />
+    <rect x="204" y="168" width="105" height="8" rx="4" fill="#94A3B8" fillOpacity="0.6" />
+
+    {/* Collaborative Nodes */}
+    <rect x="140" y="214" width="114" height="96" rx="14" fill="#202852" />
+    <path d="M197 238L213 246L197 254L181 246L197 238Z" stroke="#A78BFA" strokeWidth="2.2" strokeLinejoin="round" />
+    <path d="M185 250V261C185 261 190 266 197 266C204 266 209 261 209 261V250" stroke="#A78BFA" strokeWidth="2.2" strokeLinecap="round" />
+    <rect x="160" y="280" width="74" height="8" rx="4" fill="#FFFFFF" fillOpacity="0.8" />
+    <rect x="172" y="294" width="50" height="6" rx="3" fill="#7957FF" />
+
+    <rect x="266" y="214" width="114" height="96" rx="14" fill="#202852" />
+    <circle cx="323" cy="252" r="14" stroke="#38BDF8" strokeWidth="2.2" />
+    <path d="M323 245V252L328 255" stroke="#38BDF8" strokeWidth="2.2" strokeLinecap="round" />
+    <rect x="286" y="280" width="74" height="8" rx="4" fill="#FFFFFF" fillOpacity="0.8" />
+    <rect x="298" y="294" width="50" height="6" rx="3" fill="#38BDF8" />
+
+    {/* Floating Badges */}
+    <g>
+      <rect x="42" y="122" width="104" height="44" rx="14" fill="#FFFFFF" />
+      <circle cx="66" cy="144" r="11" fill="#7957FF" fillOpacity="0.15" />
+      <circle cx="66" cy="144" r="5" fill="#7957FF" />
+      <rect x="85" y="137" width="46" height="6" rx="3" fill="#10152D" />
+      <rect x="85" y="147" width="32" height="5" rx="2.5" fill="#64748B" />
+    </g>
+
+    <g>
+      <rect x="374" y="264" width="112" height="44" rx="14" fill="#7957FF" />
+      <circle cx="398" cy="286" r="11" fill="#FFFFFF" fillOpacity="0.2" />
+      <path d="M394 286H402M398 282V290" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+      <rect x="416" y="279" width="52" height="6" rx="3" fill="#FFFFFF" />
+      <rect x="416" y="289" width="36" height="5" rx="2.5" fill="#E0E7FF" />
+    </g>
+  </svg>
+);
+
+// ============================================================================
+// UTILITY COMPONENTS
+// ============================================================================
+const RoleBadge = ({ role, verifiedTeacher, isOwner, email }) => {
+  if (isOwner || isOwnerAccount(email)) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-[#10152D] to-[#7957FF] text-white border border-amber-300/60 shadow-sm">
+        <Award className="w-3 h-3 text-amber-300" /> Owner / Super Admin
+      </span>
+    );
+  }
+  if (role === 'Admin' || role === 'admin') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#10152D] text-white border border-[#7957FF]/40">
+        <Shield className="w-3 h-3 text-[#7957FF]" /> Admin
+      </span>
+    );
+  }
+  if (role === 'Teacher' || role === 'teacher') {
+    return (
+      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${verifiedTeacher ? 'bg-[#7957FF]/15 text-[#7957FF]' : 'bg-amber-100 text-amber-800'}`}>
+        <GraduationCap className="w-3 h-3" />
+        {verifiedTeacher ? 'Verified Teacher' : 'Teacher (Pending)'}
+      </span>
+    );
+  }
+  if (role === 'Student') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+        <BookOpen className="w-3 h-3" /> Student
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+      <Globe className="w-3 h-3" /> Lifelong Learner
+    </span>
+  );
+};
+
+const Avatar = ({ user, size = 'md' }) => {
+  const dims = {
+    sm: 'w-8 h-8 text-xs',
+    md: 'w-10 h-10 text-sm',
+    lg: 'w-16 h-16 text-xl',
+    xl: 'w-24 h-24 text-2xl'
+  }[size] || 'w-10 h-10 text-sm';
+
+  const name = user?.fullName || user?.authorName || 'Member';
+  const initials = name
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+
+  if (user?.avatarUrl) {
+    return (
+      <img
+        src={user.avatarUrl}
+        alt={name}
+        className={`${dims} rounded-full object-cover border-2 border-[#7957FF]/30 flex-shrink-0 bg-slate-200`}
+        onError={(e) => {
+          e.currentTarget.style.display = 'none';
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className={`${dims} rounded-full bg-gradient-to-br from-[#7957FF] to-[#10152D] text-white font-bold flex items-center justify-center flex-shrink-0 shadow-sm`}>
+      {initials || 'Z'}
+    </div>
+  );
+};
+
+const formatDate = (ts) => {
+  if (!ts) return 'Just now';
+  try {
+    const date = ts.toDate ? ts.toDate() : new Date(ts);
+    return date.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } catch {
+    return 'Recent';
+  }
+};
+
+// ============================================================================
+// MAIN APPLICATION COMPONENT
+// ============================================================================
+export default function App() {
+  // Navigation & UI State
+  const [activePage, setActivePage] = useState('home');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [selectedProfileUid, setSelectedProfileUid] = useState(null);
+
+  // Auth & Current User Profile State
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [currentUserProfile, setCurrentUserProfile] = useState(null);
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'reset'
+
+  // Live Firestore Data Collections
+  const [usersList, setUsersList] = useState([]);
+  const [posts, setPosts] = useState([]);
+  const [discussions, setDiscussions] = useState([]);
+  const [ideas, setIdeas] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [teacherPosts, setTeacherPosts] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [contactInquiries, setContactInquiries] = useState([]);
+  const [activeAdminInviteCode, setActiveAdminInviteCode] = useState(DEFAULT_ADMIN_INVITE_CODE);
+
+  // Report Modal State
+  const [reportTarget, setReportTarget] = useState(null); // { targetType, targetId, targetPreview, reportedUid }
+  const [reportReason, setReportReason] = useState('');
+
+  // Spam / Rate-Limit Tracker
+  const lastActionRef = useRef(0);
+
+  const notify = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  const checkSpamGuard = (text = '', minLen = 3) => {
+    const now = Date.now();
+    if (now - lastActionRef.current < 2500) {
+      notify('Please wait a couple seconds before posting again.', 'error');
+      return false;
+    }
+    if (text.trim().length < minLen) {
+      notify(`Content must be at least ${minLen} characters long.`, 'error');
+      return false;
+    }
+    lastActionRef.current = now;
+    return true;
+  };
+
+  // Is user a registered member (not anonymous guest)?
+  const isCurrentUserOwner = Boolean(
+    firebaseUser &&
+      !firebaseUser.isAnonymous &&
+      (currentUserProfile?.isOwner || isOwnerAccount(firebaseUser.email) || isOwnerAccount(currentUserProfile?.email))
+  );
+
+  const isRegisteredMember = Boolean(
+    firebaseUser &&
+      !firebaseUser.isAnonymous &&
+      currentUserProfile &&
+      (!currentUserProfile.suspended || isCurrentUserOwner)
+  );
+
+  const isAdmin =
+    isRegisteredMember &&
+    (isCurrentUserOwner ||
+      currentUserProfile?.role === 'Admin' ||
+      currentUserProfile?.role === 'admin');
+
+  const isAuthorizedTeacher =
+    isRegisteredMember &&
+    (isAdmin ||
+      ((currentUserProfile?.role === 'Teacher' || currentUserProfile?.role === 'teacher') &&
+        currentUserProfile?.verifiedTeacher));
+
+  // 1. Initialize Auth (Custom token or Anonymous for public read access)
+  useEffect(() => {
+    const initAuth = async () => {
+      try {
+        if (!auth.currentUser) {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+        }
+      } catch (err) {
+        console.error('Auth initialization notice:', err);
+      }
+    };
+    initAuth();
+
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setAuthReady(true);
+    });
+    return () => unsub();
+  }, []);
+
+  // 2. Subscribe to Firestore Collections once Auth is established
+  useEffect(() => {
+    if (!firebaseUser) return;
+
+    const unsubs = [];
+
+    // Admin Invite Code Config Listener
+    unsubs.push(
+      onSnapshot(
+        publicDoc('settings', 'adminConfig'),
+        (snap) => {
+          if (snap.exists() && snap.data()?.inviteCode) {
+            setActiveAdminInviteCode(String(snap.data().inviteCode).trim());
+          } else {
+            setActiveAdminInviteCode(DEFAULT_ADMIN_INVITE_CODE);
+          }
+        },
+        () => setActiveAdminInviteCode(DEFAULT_ADMIN_INVITE_CODE)
+      )
+    );
+
+    // Users Profile Directory
+    unsubs.push(
+      onSnapshot(
+        publicCol('zyphor_users'),
+        async (snap) => {
+          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setUsersList(list);
+          if (!firebaseUser.isAnonymous) {
+            const mine = list.find((u) => u.uid === firebaseUser.uid || u.id === firebaseUser.uid);
+            // Automatically enforce Owner / Super Admin privileges for OWNER_EMAIL
+            if (mine && isOwnerAccount(firebaseUser.email || mine.email)) {
+              if (!mine.isOwner || (mine.role !== 'Admin' && mine.role !== 'admin') || !mine.verifiedTeacher || mine.suspended) {
+                try {
+                  await updateDoc(publicDoc('zyphor_users', firebaseUser.uid), {
+                    role: 'Admin',
+                    verified: true,
+                    verifiedTeacher: true,
+                    isOwner: true,
+                    suspended: false
+                  });
+                } catch (e) {
+                  console.error('Owner privilege sync notice:', e);
+                }
+              }
+              setCurrentUserProfile({
+                ...mine,
+                role: 'Admin',
+                verified: true,
+                verifiedTeacher: true,
+                isOwner: true,
+                suspended: false
+              });
+            } else {
+              setCurrentUserProfile(mine || null);
+            }
+          } else {
+            setCurrentUserProfile(null);
+          }
+        },
+        (err) => console.error('Users listener error:', err)
+      )
+    );
+
+    // Community Feed Posts
+    unsubs.push(
+      onSnapshot(
+        publicCol('zyphor_posts'),
+        (snap) => {
+          const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          setPosts(items);
+        },
+        (err) => console.error('Posts listener error:', err)
+      )
+    );
+
+    // Discussions & Q&A
+    unsubs.push(
+      onSnapshot(
+        publicCol('zyphor_discussions'),
+        (snap) => {
+          const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          setDiscussions(items);
+        },
+        (err) => console.error('Discussions listener error:', err)
+      )
+    );
+
+    // Idea Hub
+    unsubs.push(
+      onSnapshot(
+        publicCol('zyphor_ideas'),
+        (snap) => {
+          const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          setIdeas(items);
+        },
+        (err) => console.error('Ideas listener error:', err)
+      )
+    );
+
+    // Study Groups (Seed official groups if empty)
+    unsubs.push(
+      onSnapshot(
+        publicCol('zyphor_groups'),
+        async (snap) => {
+          if (snap.empty) {
+            for (const g of OFFICIAL_STUDY_GROUPS) {
+              await setDoc(publicDoc('zyphor_groups', g.id), {
+                ...g,
+                members: [],
+                discussions: [],
+                resources: [],
+                createdAtMs: Date.now()
+              });
+            }
+          } else {
+            const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            setGroups(items);
+          }
+        },
+        (err) => console.error('Groups listener error:', err)
+      )
+    );
+
+    // Teacher Corner
+    unsubs.push(
+      onSnapshot(
+        publicCol('zyphor_teacher_posts'),
+        (snap) => {
+          const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          setTeacherPosts(items);
+        },
+        (err) => console.error('Teacher posts listener error:', err)
+      )
+    );
+
+    // Announcements
+    unsubs.push(
+      onSnapshot(
+        publicCol('zyphor_announcements'),
+        (snap) => {
+          const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          setAnnouncements(items);
+        },
+        (err) => console.error('Announcements listener error:', err)
+      )
+    );
+
+    // Private Messages
+    unsubs.push(
+      onSnapshot(
+        publicCol('zyphor_messages'),
+        (snap) => {
+          const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          items.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+          setMessages(items);
+        },
+        (err) => console.error('Messages listener error:', err)
+      )
+    );
+
+    // Moderation Reports
+    unsubs.push(
+      onSnapshot(
+        publicCol('zyphor_reports'),
+        (snap) => {
+          const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          setReports(items);
+        },
+        (err) => console.error('Reports listener error:', err)
+      )
+    );
+
+    // Contact Form Submissions
+    unsubs.push(
+      onSnapshot(
+        publicCol('zyphor_contact'),
+        (snap) => {
+          const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          setContactInquiries(items);
+        },
+        (err) => console.error('Contact listener error:', err)
+      )
+    );
+
+    return () => unsubs.forEach((u) => u());
+  }, [firebaseUser]);
+
+  // Unread private message count for logged-in member
+  const unreadMessagesCount = useMemo(() => {
+    if (!isRegisteredMember || !currentUserProfile) return 0;
+    return messages.filter(
+      (m) => m.recipientUid === currentUserProfile.uid && !m.read
+    ).length;
+  }, [messages, isRegisteredMember, currentUserProfile]);
+
+  const navigateTo = (page, profileUid = null) => {
+    if (profileUid) setSelectedProfileUid(profileUid);
+    else if (page === 'profile' && currentUserProfile) setSelectedProfileUid(currentUserProfile.uid);
+    setActivePage(page);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const requireMember = (actionLabel = 'participate') => {
+    if (!isRegisteredMember) {
+      notify(`Please sign in or create a ZYPHOR account to ${actionLabel}.`, 'info');
+      setAuthMode('login');
+      navigateTo('auth');
+      return false;
+    }
+    return true;
+  };
+
+  // Submit Report Handler
+  const handleSubmitReport = async (e) => {
+    e.preventDefault();
+    if (!requireMember('submit a report')) return;
+    if (!reportReason.trim()) return;
+    try {
+      await addDoc(publicCol('zyphor_reports'), {
+        ...reportTarget,
+        reason: reportReason.trim(),
+        reporterUid: currentUserProfile.uid,
+        reporterName: currentUserProfile.fullName,
+        status: 'open',
+        createdAtMs: Date.now()
+      });
+      setReportTarget(null);
+      setReportReason('');
+      notify('Report submitted to Sheba Academy administrators.');
+    } catch (err) {
+      notify('Could not submit report. Please try again.', 'error');
+    }
+  };
+
+  // Logout Handler
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      await signInAnonymously(auth);
+      setCurrentUserProfile(null);
+      notify('You have been signed out.');
+      navigateTo('home');
+    } catch (err) {
+      notify('Error signing out.', 'error');
+    }
+  };
+
+  // Navigation items
+  const primaryNavItems = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'community', label: 'Community', icon: Users },
+    { id: 'discussions', label: 'Discussions', icon: MessageSquare },
+    { id: 'ask', label: 'Ask Questions', icon: HelpCircle },
+    { id: 'ideahub', label: 'Idea Hub', icon: Lightbulb },
+    { id: 'studygroups', label: 'Study Groups', icon: BookOpen },
+    { id: 'teachercorner', label: 'Teacher Corner', icon: GraduationCap },
+    { id: 'announcements', label: 'Announcements', icon: Megaphone },
+    { id: 'about', label: 'About Us', icon: Info },
+    { id: 'contact', label: 'Contact', icon: Phone }
+  ];
+
+  // Suspended Account Screen (Owner cannot be locked out)
+  if (firebaseUser && !firebaseUser.isAnonymous && currentUserProfile?.suspended && !isCurrentUserOwner) {
+    return (
+      <div className="min-h-screen bg-[#10152D] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-[#192042] border border-red-500/30 rounded-2xl p-8 text-center shadow-2xl">
+          <div className="w-16 h-16 rounded-full bg-red-500/15 text-red-400 flex items-center justify-center mx-auto mb-4">
+            <Ban className="w-8 h-8" />
+          </div>
+          <h1 className="text-2xl font-bold mb-2">Account Suspended</h1>
+          <p className="text-slate-300 text-sm mb-6">
+            Your ZYPHOR — Sheba Academy account has been suspended by an administrator for violating community guidelines.
+          </p>
+          <button
+            onClick={handleLogout}
+            className="w-full py-3 rounded-xl bg-[#7957FF] hover:bg-[#6642F5] font-semibold transition"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F5F6FC] text-[#10152D] font-sans antialiased">
+      {/* Toast Notification Banner */}
+      {toast && (
+        <div className="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto md:w-96 z-50 animate-fade-in">
+          <div
+            className={`px-4 py-3.5 rounded-2xl shadow-xl border flex items-center gap-3 text-sm font-medium ${
+              toast.type === 'error'
+                ? 'bg-red-950 text-white border-red-700'
+                : toast.type === 'info'
+                ? 'bg-[#10152D] text-white border-[#7957FF]'
+                : 'bg-[#10152D] text-white border-emerald-500/50'
+            }`}
+          >
+            <Sparkles className="w-4 h-4 text-[#7957FF] flex-shrink-0" />
+            <span className="flex-1">{toast.message}</span>
+            <button onClick={() => setToast(null)} className="text-slate-400 hover:text-white">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Report Modal */}
+      {reportTarget && (
+        <div className="fixed inset-0 z-50 bg-[#10152D]/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2 text-red-600 font-bold">
+                <Flag className="w-5 h-5" />
+                <span>Report Content</span>
+              </div>
+              <button onClick={() => setReportTarget(null)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 mb-3">
+              Help keep ZYPHOR safe and respectful for all Sheba Academy learners.
+            </p>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 mb-4 line-clamp-2">
+              "{reportTarget.targetPreview}"
+            </div>
+            <form onSubmit={handleSubmitReport} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Reason for reporting
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value)}
+                  placeholder="Describe why this content violates community guidelines (spam, harassment, misinformation, etc.)..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#7957FF]"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReportTarget(null)}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white"
+                >
+                  Submit Report
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          TOP NAVIGATION HEADER
+      ==================================================================== */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="flex items-center justify-between h-16 md:h-20">
+            {/* Brand Logo */}
+            <button onClick={() => navigateTo('home')} className="text-left focus:outline-none">
+              <ZyphorLogo />
+            </button>
+
+            {/* Right Action Cluster */}
+            <div className="flex items-center gap-2 sm:gap-3">
+              {isRegisteredMember ? (
+                <>
+                  {/* Messages Button */}
+                  <button
+                    onClick={() => navigateTo('messages')}
+                    title="Private Messages"
+                    className={`relative p-2.5 rounded-xl transition ${
+                      activePage === 'messages'
+                        ? 'bg-[#7957FF] text-white'
+                        : 'bg-slate-100 hover:bg-slate-200 text-[#10152D]'
+                    }`}
+                  >
+                    <Mail className="w-5 h-5" />
+                    {unreadMessagesCount > 0 && (
+                      <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                        {unreadMessagesCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Admin Dashboard Button (Admins Only) */}
+                  {isAdmin && (
+                    <button
+                      onClick={() => navigateTo('admin')}
+                      className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                        activePage === 'admin'
+                          ? 'bg-[#10152D] text-white'
+                          : 'bg-[#10152D]/10 text-[#10152D] hover:bg-[#10152D] hover:text-white'
+                      }`}
+                    >
+                      <Shield className="w-4 h-4 text-[#7957FF]" />
+                      Admin
+                      {reports.filter((r) => r.status === 'open').length > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-[10px]">
+                          {reports.filter((r) => r.status === 'open').length}
+                        </span>
+                      )}
+                    </button>
+                  )}
+
+                  {/* Profile Button */}
+                  <button
+                    onClick={() => navigateTo('profile', currentUserProfile.uid)}
+                    className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 transition"
+                  >
+                    <Avatar user={currentUserProfile} size="sm" />
+                    <span className="hidden md:block text-xs font-bold text-[#10152D] max-w-[110px] truncate">
+                      {currentUserProfile.fullName}
+                    </span>
+                  </button>
+
+                  {/* Logout Button */}
+                  <button
+                    onClick={handleLogout}
+                    title="Logout"
+                    className="hidden sm:inline-flex p-2.5 rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 transition"
+                  >
+                    <LogOut className="w-5 h-5" />
+                  </button>
+                </>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setAuthMode('login');
+                      navigateTo('auth');
+                    }}
+                    className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#10152D] hover:bg-slate-100 transition"
+                  >
+                    Login
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAuthMode('register');
+                      navigateTo('auth');
+                    }}
+                    className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#7957FF] hover:bg-[#6540F5] text-white shadow-md shadow-[#7957FF]/25 transition"
+                  >
+                    Join ZYPHOR
+                  </button>
+                </div>
+              )}
+
+              {/* Mobile Hamburger */}
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="lg:hidden p-2.5 rounded-xl bg-slate-100 text-[#10152D] hover:bg-slate-200"
+                aria-label="Toggle Menu"
+              >
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Desktop Secondary Navigation Strip */}
+          <nav className="hidden lg:flex items-center gap-1 py-2 border-t border-slate-100 overflow-x-auto">
+            {primaryNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = activePage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => navigateTo(item.id)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+                    active
+                      ? 'bg-[#7957FF] text-white shadow-sm'
+                      : 'text-slate-600 hover:text-[#10152D] hover:bg-slate-100'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden bg-white border-t border-slate-200 px-4 py-4 space-y-1 shadow-xl">
+            {primaryNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = activePage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => navigateTo(item.id)}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition ${
+                    active ? 'bg-[#7957FF] text-white' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {item.label}
+                </button>
+              );
+            })}
+            {isRegisteredMember && (
+              <>
+                <button
+                  onClick={() => navigateTo('messages')}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  <Mail className="w-4 h-4" /> Private Messages ({unreadMessagesCount})
+                </button>
+                <button
+                  onClick={() => navigateTo('profile', currentUserProfile.uid)}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  <User className="w-4 h-4" /> My Profile
+                </button>
+                {isAdmin && (
+                  <button
+                    onClick={() => navigateTo('admin')}
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold bg-[#10152D] text-white"
+                  >
+                    <Shield className="w-4 h-4 text-[#7957FF]" /> Admin Dashboard
+                  </button>
+                )}
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50"
+                >
+                  <LogOut className="w-4 h-4" /> Sign Out
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </header>
+
+      {/* ====================================================================
+          MAIN PAGE ROUTER VIEWPORT
+      ==================================================================== */}
+      <main className="flex-1 pb-20 md:pb-12">
+        {activePage === 'home' && (
+          <HomePage
+            navigateTo={navigateTo}
+            setAuthMode={setAuthMode}
+            isRegisteredMember={isRegisteredMember}
+            posts={posts}
+            discussions={discussions}
+            ideas={ideas}
+            announcements={announcements}
+          />
+        )}
+
+        {activePage === 'community' && (
+          <CommunityPage
+            posts={posts}
+            currentUser={currentUserProfile}
+            isRegisteredMember={isRegisteredMember}
+            isAdmin={isAdmin}
+            requireMember={requireMember}
+            checkSpamGuard={checkSpamGuard}
+            notify={notify}
+            navigateTo={navigateTo}
+            setReportTarget={setReportTarget}
+          />
+        )}
+
+        {(activePage === 'discussions' || activePage === 'ask') && (
+          <DiscussionsPage
+            initialAskOpen={activePage === 'ask'}
+            discussions={discussions}
+            currentUser={currentUserProfile}
+            isRegisteredMember={isRegisteredMember}
+            isAuthorizedTeacher={isAuthorizedTeacher}
+            isAdmin={isAdmin}
+            requireMember={requireMember}
+            checkSpamGuard={checkSpamGuard}
+            notify={notify}
+            navigateTo={navigateTo}
+            setReportTarget={setReportTarget}
+          />
+        )}
+
+        {activePage === 'ideahub' && (
+          <IdeaHubPage
+            ideas={ideas}
+            currentUser={currentUserProfile}
+            isRegisteredMember={isRegisteredMember}
+            isAdmin={isAdmin}
+            requireMember={requireMember}
+            checkSpamGuard={checkSpamGuard}
+            notify={notify}
+            navigateTo={navigateTo}
+            setReportTarget={setReportTarget}
+          />
+        )}
+
+        {activePage === 'studygroups' && (
+          <StudyGroupsPage
+            groups={groups}
+            currentUser={currentUserProfile}
+            isRegisteredMember={isRegisteredMember}
+            requireMember={requireMember}
+            checkSpamGuard={checkSpamGuard}
+            notify={notify}
+            navigateTo={navigateTo}
+          />
+        )}
+
+        {activePage === 'teachercorner' && (
+          <TeacherCornerPage
+            teacherPosts={teacherPosts}
+            currentUser={currentUserProfile}
+            isRegisteredMember={isRegisteredMember}
+            isAuthorizedTeacher={isAuthorizedTeacher}
+            isAdmin={isAdmin}
+            requireMember={requireMember}
+            checkSpamGuard={checkSpamGuard}
+            notify={notify}
+            navigateTo={navigateTo}
+          />
+        )}
+
+        {activePage === 'announcements' && (
+          <AnnouncementsPage
+            announcements={announcements}
+            currentUser={currentUserProfile}
+            isAuthorizedTeacher={isAuthorizedTeacher}
+            isAdmin={isAdmin}
+            checkSpamGuard={checkSpamGuard}
+            notify={notify}
+          />
+        )}
+
+        {activePage === 'messages' && (
+          <MessagingPage
+            usersList={usersList}
+            messages={messages}
+            currentUser={currentUserProfile}
+            isRegisteredMember={isRegisteredMember}
+            requireMember={requireMember}
+            checkSpamGuard={checkSpamGuard}
+            notify={notify}
+            setReportTarget={setReportTarget}
+            navigateTo={navigateTo}
+          />
+        )}
+
+        {activePage === 'profile' && (
+          <UserProfilePage
+            targetUid={selectedProfileUid || currentUserProfile?.uid}
+            usersList={usersList}
+            currentUser={currentUserProfile}
+            posts={posts}
+            ideas={ideas}
+            groups={groups}
+            notify={notify}
+            navigateTo={navigateTo}
+          />
+        )}
+
+        {activePage === 'about' && <AboutPage navigateTo={navigateTo} setAuthMode={setAuthMode} />}
+
+        {activePage === 'contact' && (
+          <ContactPage currentUser={currentUserProfile} checkSpamGuard={checkSpamGuard} notify={notify} />
+        )}
+
+        {activePage === 'auth' && (
+          <AuthPage
+            authMode={authMode}
+            setAuthMode={setAuthMode}
+            usersList={usersList}
+            activeAdminInviteCode={activeAdminInviteCode}
+            notify={notify}
+            navigateTo={navigateTo}
+          />
+        )}
+
+        {activePage === 'admin' && isAdmin && (
+          <AdminDashboardPage
+            usersList={usersList}
+            posts={posts}
+            discussions={discussions}
+            ideas={ideas}
+            reports={reports}
+            announcements={announcements}
+            groups={groups}
+            contactInquiries={contactInquiries}
+            currentUser={currentUserProfile}
+            isCurrentUserOwner={isCurrentUserOwner}
+            activeAdminInviteCode={activeAdminInviteCode}
+            notify={notify}
+            navigateTo={navigateTo}
+          />
+        )}
+      </main>
+
+      {/* ====================================================================
+          FOOTER
+      ==================================================================== */}
+      <footer className="bg-[#10152D] text-slate-300 border-t border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-8 border-b border-white/10">
+            <div className="md:col-span-2 space-y-3">
+              <ZyphorLogo lightText />
+              <p className="text-sm text-slate-400 max-w-md leading-relaxed">
+                "Learn Together. Share Ideas. Build the Future." — An open educational social network created by Sheba Academy connecting students, teachers, and lifelong learners.
+              </p>
+            </div>
+            <div>
+              <h4 className="text-white font-bold text-sm mb-3">Platform</h4>
+              <ul className="space-y-2 text-xs">
+                <li><button onClick={() => navigateTo('community')} className="hover:text-[#7957FF]">Community Feed</button></li>
+                <li><button onClick={() => navigateTo('discussions')} className="hover:text-[#7957FF]">Academic Discussions</button></li>
+                <li><button onClick={() => navigateTo('ideahub')} className="hover:text-[#7957FF]">Idea Hub</button></li>
+                <li><button onClick={() => navigateTo('studygroups')} className="hover:text-[#7957FF]">Study Groups</button></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="text-white font-bold text-sm mb-3">Sheba Academy</h4>
+              <ul className="space-y-2 text-xs">
+                <li><button onClick={() => navigateTo('teachercorner')} className="hover:text-[#7957FF]">Teacher Corner</button></li>
+                <li><button onClick={() => navigateTo('announcements')} className="hover:text-[#7957FF]">Official Announcements</button></li>
+                <li><button onClick={() => navigateTo('about')} className="hover:text-[#7957FF]">About ZYPHOR</button></li>
+                <li><button onClick={() => navigateTo('contact')} className="hover:text-[#7957FF]">Contact Us</button></li>
+              </ul>
+            </div>
+          </div>
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+            <p>© {new Date().getFullYear()} ZYPHOR — An Education Community by SHEBA ACADEMY. All rights reserved.</p>
+            <p className="text-slate-500">Learn Together. Share Ideas. Build the Future.</p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Bottom Quick-Navigation Bar */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center justify-around py-2 px-1">
+        {[
+          { id: 'home', label: 'Home', icon: Home },
+          { id: 'community', label: 'Feed', icon: Users },
+          { id: 'discussions', label: 'Q&A', icon: MessageSquare },
+          { id: 'ideahub', label: 'Ideas', icon: Lightbulb },
+          { id: 'studygroups', label: 'Groups', icon: BookOpen }
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = activePage === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => navigateTo(item.id)}
+              className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold ${
+                active ? 'text-[#7957FF]' : 'text-slate-500'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 1: HOME
+// ============================================================================
+function HomePage({ navigateTo, setAuthMode, isRegisteredMember, posts, discussions, ideas, announcements }) {
+  const whyCards = [
+    {
+      icon: Globe,
+      title: 'Connect with learners worldwide',
+      desc: 'Bridge classrooms across Sheba Academy and partner schools in one unified educational network.'
+    },
+    {
+      icon: BookOpen,
+      title: 'Share knowledge and experiences',
+      desc: 'Publish study notes, insights, and educational resources that empower fellow students.'
+    },
+    {
+      icon: Lightbulb,
+      title: 'Discover creative ideas',
+      desc: 'Explore student-led innovations, campus proposals, and creative academic projects.'
+    },
+    {
+      icon: Layers,
+      title: 'Collaborate on projects',
+      desc: 'Join subject-specific study groups and work together to solve challenging problems.'
+    },
+    {
+      icon: GraduationCap,
+      title: 'Learn from teachers and students',
+      desc: 'Engage directly with verified Sheba Academy educators and peers in constructive dialogue.'
+    }
+  ];
+
+  const howSteps = [
+    { step: '01', title: 'Create an account', desc: 'Register as a Student, Teacher, or Lifelong Learner in seconds.' },
+    { step: '02', title: 'Join the community', desc: 'Complete your academic profile and enter subject study groups.' },
+    { step: '03', title: 'Share your ideas', desc: 'Post insights, ask academic questions, and propose future-ready ideas.' },
+    { step: '04', title: 'Communicate and learn together', desc: 'Collaborate with peers and verified teachers to grow every day.' }
+  ];
+
+  const recentFeed = [
+    ...posts.slice(0, 2).map((p) => ({
+      id: p.id,
+      type: 'Community Post',
+      title: p.category || 'General Discussion',
+      excerpt: p.content,
+      author: p.authorName,
+      target: 'community'
+    })),
+    ...discussions.slice(0, 2).map((d) => ({
+      id: d.id,
+      type: 'Academic Question',
+      title: d.title,
+      excerpt: d.body,
+      author: d.authorName,
+      target: 'discussions'
+    })),
+    ...ideas.slice(0, 2).map((i) => ({
+      id: i.id,
+      type: 'Idea Hub',
+      title: i.title,
+      excerpt: i.description,
+      author: i.authorName,
+      target: 'ideahub'
+    }))
+  ].slice(0, 3);
+
+  return (
+    <div>
+      {/* HERO SECTION */}
+      <section className="relative overflow-hidden bg-[#10152D] text-white">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,#7957FF33,transparent_55%)]" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16 md:py-24 relative z-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            <div className="lg:col-span-7 space-y-6">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-purple-200">
+                <Sparkles className="w-3.5 h-3.5 text-[#7957FF]" />
+                <span>Learn Together. Share Ideas. Build the Future.</span>
+              </div>
+
+              <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.12]">
+                Welcome to <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-purple-200 to-[#7957FF]">ZYPHOR</span> — Where Every Idea Matters.
+              </h1>
+
+              <p className="text-base sm:text-lg text-slate-300 max-w-2xl leading-relaxed">
+                Connect with students, teachers and curious minds. Share your ideas, ask questions, discover knowledge and build a better future together.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-4 pt-2">
+                <button
+                  onClick={() => {
+                    if (isRegisteredMember) {
+                      navigateTo('community');
+                    } else {
+                      setAuthMode('register');
+                      navigateTo('auth');
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-[#7957FF] hover:bg-[#6642F5] text-white font-bold text-sm sm:text-base shadow-xl shadow-[#7957FF]/30 transition"
+                >
+                  <span>{isRegisteredMember ? 'Open Community Feed' : 'Join the Community'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => navigateTo('discussions')}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-sm sm:text-base transition"
+                >
+                  <MessageSquare className="w-4 h-4 text-[#A78BFA]" />
+                  <span>Explore Discussions</span>
+                </button>
+              </div>
+
+              <div className="pt-4 flex items-center gap-3 text-xs text-slate-400">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Official Digital Learning Community by <strong className="text-white">SHEBA ACADEMY</strong></span>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5">
+              <HeroIllustration />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* OFFICIAL ANNOUNCEMENT STRIP (If live announcements exist) */}
+      {announcements.length > 0 && (
+        <section className="bg-gradient-to-r from-[#7957FF] to-[#5835E8] text-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 font-medium">
+              <Megaphone className="w-4 h-4 flex-shrink-0" />
+              <span className="font-bold uppercase tracking-wider text-[11px] bg-white/20 px-2 py-0.5 rounded">
+                {announcements[0].category}
+              </span>
+              <span className="line-clamp-1">{announcements[0].title}</span>
+            </div>
+            <button
+              onClick={() => navigateTo('announcements')}
+              className="font-bold underline hover:text-purple-100 whitespace-nowrap"
+            >
+              Read Notice →
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* WHY ZYPHOR? */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 md:py-20">
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <span className="text-xs font-extrabold uppercase tracking-widest text-[#7957FF]">
+            Why Choose ZYPHOR
+          </span>
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-[#10152D] mt-2">
+            Built for Meaningful Learning & Collaboration
+          </h2>
+          <p className="text-slate-600 text-sm sm:text-base mt-3">
+            Designed by Sheba Academy to empower every student, educator, and lifelong learner with a distraction-free intellectual home.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+          {whyCards.map((card, idx) => {
+            const Icon = card.icon;
+            return (
+              <div
+                key={idx}
+                className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-xl hover:-translate-y-1 transition duration-300 flex flex-col"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-[#7957FF]/10 text-[#7957FF] flex items-center justify-center mb-4">
+                  <Icon className="w-6 h-6" />
+                </div>
+                <h3 className="font-bold text-[#10152D] text-base mb-2 leading-snug">{card.title}</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">{card.desc}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* FEATURED COMMUNITY (Real Live Entries or Authentic Empty State) */}
+      <section className="bg-white border-y border-slate-200/80 py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
+            <div>
+              <span className="text-xs font-extrabold uppercase tracking-widest text-[#7957FF]">
+                Live Activity
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#10152D] mt-1">
+                Featured Community Activity
+              </h2>
+            </div>
+            <button
+              onClick={() => navigateTo('community')}
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-[#7957FF] hover:text-[#10152D] transition"
+            >
+              View All Activity <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {recentFeed.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {recentFeed.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => navigateTo(item.target)}
+                  className="cursor-pointer bg-[#F5F6FC] hover:bg-white rounded-2xl p-6 border border-slate-200/80 hover:border-[#7957FF]/50 hover:shadow-lg transition flex flex-col justify-between"
+                >
+                  <div>
+                    <span className="inline-block px-2.5 py-1 rounded-lg bg-[#7957FF]/15 text-[#7957FF] text-[11px] font-bold mb-3">
+                      {item.type}
+                    </span>
+                    <h3 className="font-bold text-[#10152D] text-lg mb-2 line-clamp-1">{item.title}</h3>
+                    <p className="text-sm text-slate-600 line-clamp-3 mb-4">{item.excerpt}</p>
+                  </div>
+                  <div className="pt-3 border-t border-slate-200/70 flex items-center justify-between text-xs text-slate-500">
+                    <span>By <strong className="text-[#10152D]">{item.author}</strong></span>
+                    <span className="text-[#7957FF] font-semibold">Open →</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-[#F5F6FC] rounded-2xl p-10 text-center border border-dashed border-slate-300">
+              <Sparkles className="w-10 h-10 text-[#7957FF] mx-auto mb-3" />
+              <h3 className="font-bold text-lg text-[#10152D]">Be the First Voice on ZYPHOR</h3>
+              <p className="text-sm text-slate-600 max-w-md mx-auto mt-1 mb-5">
+                No public posts have been published yet. Start a discussion, share a study resource, or submit an idea to kick off the Sheba Academy community.
+              </p>
+              <button
+                onClick={() => navigateTo('community')}
+                className="px-5 py-2.5 rounded-xl bg-[#7957FF] text-white text-sm font-bold hover:bg-[#6540F5] transition"
+              >
+                Start the First Post
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 md:py-20">
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <span className="text-xs font-extrabold uppercase tracking-widest text-[#7957FF]">
+            Getting Started
+          </span>
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-[#10152D] mt-2">
+            How ZYPHOR Works
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {howSteps.map((s) => (
+            <div key={s.step} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm relative">
+              <span className="text-3xl font-black text-[#7957FF]/20 block mb-3">{s.step}</span>
+              <h3 className="font-bold text-[#10152D] text-lg mb-1.5">{s.title}</h3>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{s.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 2: COMMUNITY FEED
+// ============================================================================
+function CommunityPage({
+  posts,
+  currentUser,
+  isRegisteredMember,
+  isAdmin,
+  requireMember,
+  checkSpamGuard,
+  notify,
+  navigateTo,
+  setReportTarget
+}) {
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [content, setContent] = useState('');
+  const [category, setCategory] = useState('General Discussion');
+  const [imageUrl, setImageUrl] = useState('');
+  const [resourceLink, setResourceLink] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [commentInputs, setCommentInputs] = useState({});
+  const [replyInputs, setReplyInputs] = useState({});
+  const [activeReplyBox, setActiveReplyBox] = useState(null);
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 600000) {
+      notify('Please select an image smaller than 600KB or paste an image URL.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setImageUrl(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreatePost = async (e) => {
+    e.preventDefault();
+    if (!requireMember('publish a community post')) return;
+    if (!checkSpamGuard(content, 4)) return;
+
+    setSubmitting(true);
+    try {
+      await addDoc(publicCol('zyphor_posts'), {
+        authorUid: currentUser.uid,
+        authorName: currentUser.fullName,
+        authorRole: currentUser.role,
+        authorVerified: Boolean(currentUser.verifiedTeacher),
+        authorAvatar: currentUser.avatarUrl || '',
+        category,
+        content: content.trim(),
+        imageUrl: imageUrl.trim(),
+        resourceLink: resourceLink.trim(),
+        likes: [],
+        comments: [],
+        createdAtMs: Date.now()
+      });
+      setContent('');
+      setImageUrl('');
+      setResourceLink('');
+      notify('Post published to ZYPHOR Community!');
+    } catch (err) {
+      notify('Failed to publish post.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const toggleLike = async (post) => {
+    if (!requireMember('like posts')) return;
+    const likes = Array.isArray(post.likes) ? post.likes : [];
+    const exists = likes.includes(currentUser.uid);
+    const updated = exists ? likes.filter((id) => id !== currentUser.uid) : [...likes, currentUser.uid];
+    await updateDoc(publicDoc('zyphor_posts', post.id), { likes: updated });
+  };
+
+  const handleAddComment = async (postId, existingComments = []) => {
+    if (!requireMember('comment')) return;
+    const text = (commentInputs[postId] || '').trim();
+    if (!text) return;
+    const newComment = {
+      id: 'c_' + Date.now(),
+      authorUid: currentUser.uid,
+      authorName: currentUser.fullName,
+      authorRole: currentUser.role,
+      text,
+      createdAtMs: Date.now(),
+      replies: []
+    };
+    await updateDoc(publicDoc('zyphor_posts', postId), {
+      comments: [...existingComments, newComment]
+    });
+    setCommentInputs({ ...commentInputs, [postId]: '' });
+  };
+
+  const handleAddReply = async (postId, existingComments, commentId) => {
+    if (!requireMember('reply')) return;
+    const text = (replyInputs[commentId] || '').trim();
+    if (!text) return;
+    const updatedComments = existingComments.map((c) => {
+      if (c.id !== commentId) return c;
+      const replies = Array.isArray(c.replies) ? c.replies : [];
+      return {
+        ...c,
+        replies: [
+          ...replies,
+          {
+            id: 'r_' + Date.now(),
+            authorUid: currentUser.uid,
+            authorName: currentUser.fullName,
+            text,
+            createdAtMs: Date.now()
+          }
+        ]
+      };
+    });
+    await updateDoc(publicDoc('zyphor_posts', postId), { comments: updatedComments });
+    setReplyInputs({ ...replyInputs, [commentId]: '' });
+    setActiveReplyBox(null);
+  };
+
+  const handleShare = (post) => {
+    const shareText = `ZYPHOR — Sheba Academy (${post.category}): "${post.content.slice(0, 120)}..."`;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(shareText);
+      notify('Post summary copied to clipboard for sharing!');
+    }
+  };
+
+  const filteredPosts = useMemo(() => {
+    if (selectedCategory === 'All') return posts;
+    return posts.filter((p) => p.category === selectedCategory);
+  }, [posts, selectedCategory]);
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <div className="mb-8">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#10152D]">ZYPHOR Community Feed</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Share insights, ask questions, exchange educational resources, and connect across Sheba Academy.
+        </p>
+      </div>
+
+      {/* Category Filter Pills */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6">
+        {COMMUNITY_CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            onClick={() => setSelectedCategory(cat)}
+            className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition ${
+              selectedCategory === cat
+                ? 'bg-[#7957FF] text-white shadow-md shadow-[#7957FF]/25'
+                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      {/* Post Composer */}
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm mb-8">
+        {isRegisteredMember ? (
+          <form onSubmit={handleCreatePost} className="space-y-4">
+            <div className="flex items-center gap-3">
+              <Avatar user={currentUser} />
+              <div>
+                <div className="font-bold text-sm text-[#10152D]">{currentUser.fullName}</div>
+                <RoleBadge role={currentUser.role} verifiedTeacher={currentUser.verifiedTeacher} />
+              </div>
+            </div>
+
+            <textarea
+              rows={3}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="Share a thought, ask a question, or post an educational resource..."
+              className="w-full rounded-xl bg-[#F5F6FC] border border-slate-200 p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#7957FF]"
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#10152D]"
+              >
+                {COMMUNITY_CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+
+              <input
+                type="url"
+                value={resourceLink}
+                onChange={(e) => setResourceLink(e.target.value)}
+                placeholder="Educational resource URL (optional)"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+
+              <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:border-[#7957FF] hover:text-[#7957FF] cursor-pointer">
+                <ImageIcon className="w-4 h-4" />
+                <span>{imageUrl ? 'Image Attached ✓' : 'Attach Image'}</span>
+                <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+              </label>
+            </div>
+
+            {imageUrl && (
+              <div className="relative inline-block">
+                <img src={imageUrl} alt="Preview" className="max-h-40 rounded-xl border border-slate-200" />
+                <button
+                  type="button"
+                  onClick={() => setImageUrl('')}
+                  className="absolute top-2 right-2 p-1 rounded-full bg-black/70 text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#7957FF] hover:bg-[#6540F5] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#7957FF]/20 transition disabled:opacity-50"
+              >
+                <Send className="w-4 h-4" />
+                <span>{submitting ? 'Publishing...' : 'Publish Post'}</span>
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p className="text-sm text-slate-600">
+              Sign in with your ZYPHOR account to share posts, resources, and join discussions.
+            </p>
+            <button
+              onClick={() => requireMember('create a post')}
+              className="px-4 py-2 rounded-xl bg-[#7957FF] text-white text-xs font-bold whitespace-nowrap"
+            >
+              Sign In to Post
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Feed Stream */}
+      {filteredPosts.length === 0 ? (
+        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200/80">
+          <Users className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+          <h3 className="font-bold text-[#10152D]">No posts in "{selectedCategory}" yet</h3>
+          <p className="text-xs text-slate-500 mt-1">Be the first member to contribute to this category.</p>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {filteredPosts.map((post) => {
+            const likes = Array.isArray(post.likes) ? post.likes : [];
+            const likedByMe = currentUser && likes.includes(currentUser.uid);
+            const comments = Array.isArray(post.comments) ? post.comments : [];
+
+            return (
+              <article key={post.id} className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                {/* Post Header */}
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div
+                    onClick={() => navigateTo('profile', post.authorUid)}
+                    className="flex items-center gap-3 cursor-pointer group"
+                  >
+                    <Avatar user={{ fullName: post.authorName, avatarUrl: post.authorAvatar }} />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-sm text-[#10152D] group-hover:text-[#7957FF] transition">
+                          {post.authorName}
+                        </span>
+                        <RoleBadge role={post.authorRole} verifiedTeacher={post.authorVerified} />
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
+                        <span>{formatDate(post.createdAtMs)}</span>
+                        <span>•</span>
+                        <span className="text-[#7957FF] font-semibold">{post.category}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() =>
+                        setReportTarget({
+                          targetType: 'post',
+                          targetId: post.id,
+                          targetPreview: post.content,
+                          reportedUid: post.authorUid
+                        })
+                      }
+                      title="Report inappropriate content"
+                      className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
+                    >
+                      <Flag className="w-4 h-4" />
+                    </button>
+                    {(isAdmin || currentUser?.uid === post.authorUid) && (
+                      <button
+                        onClick={() => deleteDoc(publicDoc('zyphor_posts', post.id))}
+                        title="Delete Post"
+                        className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Body */}
+                <p className="text-sm sm:text-base text-slate-800 whitespace-pre-line leading-relaxed mb-4">
+                  {post.content}
+                </p>
+
+                {post.imageUrl && (
+                  <div className="mb-4 rounded-xl overflow-hidden border border-slate-200">
+                    <img src={post.imageUrl} alt="Attachment" className="w-full max-h-96 object-cover" />
+                  </div>
+                )}
+
+                {post.resourceLink && (
+                  <a
+                    href={post.resourceLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F5F6FC] hover:bg-[#7957FF]/10 border border-slate-200 text-xs font-bold text-[#7957FF] mb-4 transition"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span className="truncate max-w-xs sm:max-w-md">{post.resourceLink}</span>
+                  </a>
+                )}
+
+                {/* Action Bar */}
+                <div className="flex items-center gap-4 pt-3 border-t border-slate-100 text-xs font-semibold text-slate-600">
+                  <button
+                    onClick={() => toggleLike(post)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition ${
+                      likedByMe ? 'bg-rose-50 text-rose-600' : 'hover:bg-slate-100'
+                    }`}
+                  >
+                    <Heart className={`w-4 h-4 ${likedByMe ? 'fill-rose-600' : ''}`} />
+                    <span>{likes.length} Likes</span>
+                  </button>
+
+                  <span className="flex items-center gap-1.5 px-3 py-1.5">
+                    <MessageSquare className="w-4 h-4 text-[#7957FF]" />
+                    <span>{comments.length} Comments</span>
+                  </span>
+
+                  <button
+                    onClick={() => handleShare(post)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-slate-100 ml-auto"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span>Share</span>
+                  </button>
+                </div>
+
+                {/* Comments & Nested Replies */}
+                <div className="mt-4 pt-4 border-t border-slate-100 space-y-3">
+                  {comments.map((c) => (
+                    <div key={c.id} className="bg-[#F5F6FC] rounded-xl p-3.5 text-xs space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[#10152D]">{c.authorName}</span>
+                        <span className="text-slate-400">{formatDate(c.createdAtMs)}</span>
+                      </div>
+                      <p className="text-slate-700">{c.text}</p>
+                      <button
+                        onClick={() => setActiveReplyBox(activeReplyBox === c.id ? null : c.id)}
+                        className="text-[#7957FF] font-bold hover:underline"
+                      >
+                        Reply
+                      </button>
+
+                      {/* Nested Replies */}
+                      {Array.isArray(c.replies) && c.replies.length > 0 && (
+                        <div className="pl-3 border-l-2 border-[#7957FF]/30 space-y-2 mt-2">
+                          {c.replies.map((r) => (
+                            <div key={r.id} className="bg-white rounded-lg p-2.5">
+                              <div className="font-bold text-[#10152D]">{r.authorName}</div>
+                              <p className="text-slate-700 mt-0.5">{r.text}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {activeReplyBox === c.id && (
+                        <div className="flex gap-2 mt-2">
+                          <input
+                            type="text"
+                            value={replyInputs[c.id] || ''}
+                            onChange={(e) => setReplyInputs({ ...replyInputs, [c.id]: e.target.value })}
+                            placeholder="Write a reply..."
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                          <button
+                            onClick={() => handleAddReply(post.id, comments, c.id)}
+                            className="px-3 py-1.5 rounded-lg bg-[#7957FF] text-white font-bold"
+                          >
+                            Send
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+
+                  {/* New Comment Input */}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={commentInputs[post.id] || ''}
+                      onChange={(e) => setCommentInputs({ ...commentInputs, [post.id]: e.target.value })}
+                      placeholder="Write a thoughtful comment..."
+                      className="flex-1 rounded-xl bg-[#F5F6FC] border border-slate-200 px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#7957FF]"
+                    />
+                    <button
+                      onClick={() => handleAddComment(post.id, comments)}
+                      className="px-4 py-2 rounded-xl bg-[#10152D] hover:bg-[#7957FF] text-white text-xs font-bold transition"
+                    >
+                      Comment
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 3: DISCUSSIONS & ASK QUESTIONS
+// ============================================================================
+function DiscussionsPage({
+  initialAskOpen = false,
+  discussions,
+  currentUser,
+  isRegisteredMember,
+  isAuthorizedTeacher,
+  isAdmin,
+  requireMember,
+  checkSpamGuard,
+  notify,
+  navigateTo,
+  setReportTarget
+}) {
+  const [showComposer, setShowComposer] = useState(initialAskOpen);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'resolved' | 'unanswered'
+  const [title, setTitle] = useState('');
+  const [subject, setSubject] = useState('General Academic');
+  const [body, setBody] = useState('');
+  const [answerInputs, setAnswerInputs] = useState({});
+
+  useEffect(() => {
+    if (initialAskOpen) setShowComposer(true);
+  }, [initialAskOpen]);
+
+  const handleCreateDiscussion = async (e) => {
+    e.preventDefault();
+    if (!requireMember('ask an academic question')) return;
+    if (!checkSpamGuard(title + body, 8)) return;
+
+    try {
+      await addDoc(publicCol('zyphor_discussions'), {
+        title: title.trim(),
+        subject,
+        body: body.trim(),
+        authorUid: currentUser.uid,
+        authorName: currentUser.fullName,
+        authorRole: currentUser.role,
+        answers: [],
+        resolved: false,
+        createdAtMs: Date.now()
+      });
+      setTitle('');
+      setBody('');
+      setShowComposer(false);
+      notify('Your question is now live in Academic Discussions!');
+    } catch (err) {
+      notify('Could not post discussion.', 'error');
+    }
+  };
+
+  const handleAddAnswer = async (disc) => {
+    if (!requireMember('post an answer')) return;
+    const text = (answerInputs[disc.id] || '').trim();
+    if (!text) return;
+
+    const newAnswer = {
+      id: 'ans_' + Date.now(),
+      authorUid: currentUser.uid,
+      authorName: currentUser.fullName,
+      authorRole: currentUser.role,
+      authorVerified: Boolean(currentUser.verifiedTeacher),
+      text,
+      helpful: false,
+      createdAtMs: Date.now()
+    };
+
+    const existing = Array.isArray(disc.answers) ? disc.answers : [];
+    await updateDoc(publicDoc('zyphor_discussions', disc.id), {
+      answers: [...existing, newAnswer]
+    });
+    setAnswerInputs({ ...answerInputs, [disc.id]: '' });
+    notify('Response posted!');
+  };
+
+  const toggleHelpfulAnswer = async (disc, answerId) => {
+    if (!isRegisteredMember) return;
+    const canMark =
+      currentUser.uid === disc.authorUid || isAuthorizedTeacher || isAdmin;
+    if (!canMark) {
+      notify('Only the question author or a verified teacher can mark helpful answers.', 'info');
+      return;
+    }
+
+    const updatedAnswers = (disc.answers || []).map((a) =>
+      a.id === answerId ? { ...a, helpful: !a.helpful } : a
+    );
+    const anyHelpful = updatedAnswers.some((a) => a.helpful);
+    await updateDoc(publicDoc('zyphor_discussions', disc.id), {
+      answers: updatedAnswers,
+      resolved: anyHelpful
+    });
+  };
+
+  const filtered = useMemo(() => {
+    return discussions.filter((d) => {
+      const matchesSearch =
+        d.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        d.body?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        d.subject?.toLowerCase().includes(searchQuery.toLowerCase());
+      if (!matchesSearch) return false;
+      if (statusFilter === 'resolved') return d.resolved;
+      if (statusFilter === 'unanswered') return !(d.answers && d.answers.length > 0);
+      return true;
+    });
+  }, [discussions, searchQuery, statusFilter]);
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#10152D]">
+            Academic Discussions & Q&A
+          </h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Ask academic questions, explore topics, and learn from verified answers.
+          </p>
+        </div>
+        <button
+          onClick={() => {
+            if (requireMember('ask a question')) setShowComposer(!showComposer);
+          }}
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#7957FF] hover:bg-[#6540F5] text-white text-sm font-bold shadow-lg shadow-[#7957FF]/25 transition"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Ask a Question</span>
+        </button>
+      </div>
+
+      {/* Ask Question Form */}
+      {showComposer && (
+        <form
+          onSubmit={handleCreateDiscussion}
+          className="bg-white rounded-2xl p-6 border border-[#7957FF]/40 shadow-lg mb-8 space-y-4"
+        >
+          <h2 className="font-bold text-lg text-[#10152D]">Start a New Discussion / Academic Question</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Question or discussion headline..."
+              className="sm:col-span-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+            <select
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold"
+            >
+              <option>General Academic</option>
+              {OFFICIAL_STUDY_GROUPS.map((g) => (
+                <option key={g.id} value={g.name}>{g.name}</option>
+              ))}
+            </select>
+          </div>
+          <textarea
+            rows={4}
+            required
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder="Provide detailed context, equations, or background so peers and teachers can give clear answers..."
+            className="w-full rounded-xl border border-slate-300 p-3.5 text-sm"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowComposer(false)}
+              className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-[#7957FF] text-white text-sm font-bold"
+            >
+              Publish Question
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Search & Filter Bar */}
+      <div className="flex flex-col sm:flex-row gap-3 mb-6">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search discussions, subjects, or keywords..."
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#7957FF]"
+          />
+        </div>
+        <div className="flex gap-2">
+          {[
+            { id: 'all', label: 'All Topics' },
+            { id: 'resolved', label: 'Helpful Answered' },
+            { id: 'unanswered', label: 'Needs Answer' }
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                statusFilter === tab.id
+                  ? 'bg-[#10152D] text-white'
+                  : 'bg-white text-slate-600 border border-slate-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Discussions List */}
+      {filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200/80">
+          <HelpCircle className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+          <h3 className="font-bold text-[#10152D]">No matching discussions found</h3>
+          <p className="text-xs text-slate-500 mt-1">Ask the first question to start a collaborative thread.</p>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {filtered.map((disc) => (
+            <div key={disc.id} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#7957FF]/10 text-[#7957FF] text-xs font-bold">
+                    {disc.subject}
+                  </span>
+                  {disc.resolved && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Helpful Answer Marked
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() =>
+                      setReportTarget({
+                        targetType: 'discussion',
+                        targetId: disc.id,
+                        targetPreview: disc.title,
+                        reportedUid: disc.authorUid
+                      })
+                    }
+                    className="p-1.5 text-slate-400 hover:text-red-600"
+                  >
+                    <Flag className="w-4 h-4" />
+                  </button>
+                  {(isAdmin || currentUser?.uid === disc.authorUid) && (
+                    <button
+                      onClick={() => deleteDoc(publicDoc('zyphor_discussions', disc.id))}
+                      className="p-1.5 text-slate-400 hover:text-red-600"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <h3 className="text-lg sm:text-xl font-extrabold text-[#10152D] mb-2">{disc.title}</h3>
+              <p className="text-sm text-slate-700 whitespace-pre-line mb-4">{disc.body}</p>
+
+              <div className="flex items-center justify-between text-xs text-slate-500 pb-4 border-b border-slate-100">
+                <button
+                  onClick={() => navigateTo('profile', disc.authorUid)}
+                  className="hover:text-[#7957FF]"
+                >
+                  Asked by <strong className="text-[#10152D]">{disc.authorName}</strong> ({disc.authorRole})
+                </button>
+                <span>{formatDate(disc.createdAtMs)}</span>
+              </div>
+
+              {/* Answers Thread */}
+              <div className="mt-4 space-y-3">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Responses ({(disc.answers || []).length})
+                </h4>
+
+                {(disc.answers || []).map((ans) => (
+                  <div
+                    key={ans.id}
+                    className={`rounded-xl p-4 border text-sm ${
+                      ans.helpful
+                        ? 'bg-emerald-50/70 border-emerald-300'
+                        : 'bg-[#F5F6FC] border-slate-200/70'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-[#10152D]">{ans.authorName}</span>
+                        <RoleBadge role={ans.authorRole} verifiedTeacher={ans.authorVerified} />
+                      </div>
+                      <button
+                        onClick={() => toggleHelpfulAnswer(disc, ans.id)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                          ans.helpful
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-white border border-slate-200 text-slate-600 hover:border-emerald-500'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{ans.helpful ? 'Verified Helpful' : 'Mark Helpful'}</span>
+                      </button>
+                    </div>
+                    <p className="text-slate-800 whitespace-pre-line text-xs sm:text-sm">{ans.text}</p>
+                  </div>
+                ))}
+
+                {/* Add Answer Input */}
+                <div className="flex gap-2 pt-2">
+                  <input
+                    type="text"
+                    value={answerInputs[disc.id] || ''}
+                    onChange={(e) => setAnswerInputs({ ...answerInputs, [disc.id]: e.target.value })}
+                    placeholder="Contribute an explanation or answer..."
+                    className="flex-1 rounded-xl border border-slate-200 bg-[#F5F6FC] px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#7957FF]"
+                  />
+                  <button
+                    onClick={() => handleAddAnswer(disc)}
+                    className="px-4 py-2.5 rounded-xl bg-[#7957FF] hover:bg-[#6540F5] text-white text-xs font-bold"
+                  >
+                    Post Answer
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 4: IDEA HUB
+// ============================================================================
+function IdeaHubPage({
+  ideas,
+  currentUser,
+  isRegisteredMember,
+  isAdmin,
+  requireMember,
+  checkSpamGuard,
+  notify,
+  navigateTo,
+  setReportTarget
+}) {
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState(IDEA_CATEGORIES[0]);
+  const [description, setDescription] = useState('');
+  const [filterCat, setFilterCat] = useState('All');
+  const [commentInputs, setCommentInputs] = useState({});
+
+  const handleSubmitIdea = async (e) => {
+    e.preventDefault();
+    if (!requireMember('submit an idea')) return;
+    if (!checkSpamGuard(title + description, 8)) return;
+
+    try {
+      await addDoc(publicCol('zyphor_ideas'), {
+        title: title.trim(),
+        category,
+        description: description.trim(),
+        authorUid: currentUser.uid,
+        authorName: currentUser.fullName,
+        authorRole: currentUser.role,
+        votes: [currentUser.uid],
+        comments: [],
+        createdAtMs: Date.now()
+      });
+      setTitle('');
+      setDescription('');
+      notify('Your idea has been published to the ZYPHOR Idea Hub!');
+    } catch (err) {
+      notify('Failed to submit idea.', 'error');
+    }
+  };
+
+  const toggleVote = async (idea) => {
+    if (!requireMember('vote on ideas')) return;
+    const votes = Array.isArray(idea.votes) ? idea.votes : [];
+    const voted = votes.includes(currentUser.uid);
+    const updated = voted ? votes.filter((v) => v !== currentUser.uid) : [...votes, currentUser.uid];
+    await updateDoc(publicDoc('zyphor_ideas', idea.id), { votes: updated });
+  };
+
+  const handleIdeaComment = async (idea) => {
+    if (!requireMember('comment on ideas')) return;
+    const text = (commentInputs[idea.id] || '').trim();
+    if (!text) return;
+    const updated = [
+      ...(idea.comments || []),
+      {
+        id: 'ic_' + Date.now(),
+        authorName: currentUser.fullName,
+        text,
+        createdAtMs: Date.now()
+      }
+    ];
+    await updateDoc(publicDoc('zyphor_ideas', idea.id), { comments: updated });
+    setCommentInputs({ ...commentInputs, [idea.id]: '' });
+  };
+
+  const filteredIdeas = useMemo(() => {
+    const list = filterCat === 'All' ? ideas : ideas.filter((i) => i.category === filterCat);
+    return [...list].sort((a, b) => (b.votes?.length || 0) - (a.votes?.length || 0));
+  }, [ideas, filterCat]);
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      {/* Banner */}
+      <div className="bg-gradient-to-br from-[#10152D] via-[#1B224B] to-[#7957FF] rounded-3xl p-8 sm:p-10 text-white mb-8 shadow-xl">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold mb-3">
+          <Lightbulb className="w-3.5 h-3.5 text-amber-300" /> ZYPHOR Innovation Lab
+        </span>
+        <h1 className="text-2xl sm:text-4xl font-extrabold">Your Ideas Can Change the Future.</h1>
+        <p className="text-sm sm:text-base text-purple-100 max-w-2xl mt-2">
+          Propose school improvements, creative projects, technology innovations, and community initiatives for Sheba Academy and beyond.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* Idea Submission Form */}
+        <div className="lg:col-span-5">
+          <form
+            onSubmit={handleSubmitIdea}
+            className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4 sticky top-28"
+          >
+            <h2 className="font-extrabold text-lg text-[#10152D]">Submit a New Idea</h2>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Idea Title</label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g., Solar-Powered Campus Study Pods"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Category</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold"
+              >
+                {IDEA_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Description & Impact</label>
+              <textarea
+                rows={4}
+                required
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe your idea, how it works, and how it benefits students or the community..."
+                className="w-full rounded-xl border border-slate-300 p-3.5 text-sm"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-3 rounded-xl bg-[#7957FF] hover:bg-[#6540F5] text-white font-bold text-sm shadow-md shadow-[#7957FF]/25 transition"
+            >
+              Publish Idea
+            </button>
+          </form>
+        </div>
+
+        {/* Ideas Showcase */}
+        <div className="lg:col-span-7 space-y-5">
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            {['All', ...IDEA_CATEGORIES].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setFilterCat(cat)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ${
+                  filterCat === cat
+                    ? 'bg-[#10152D] text-white'
+                    : 'bg-white border border-slate-200 text-slate-600'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {filteredIdeas.length === 0 ? (
+            <div className="bg-white rounded-2xl p-12 text-center border border-slate-200">
+              <Lightbulb className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+              <h3 className="font-bold text-[#10152D]">No ideas submitted in this category yet</h3>
+              <p className="text-xs text-slate-500 mt-1">Use the form to share your vision with Sheba Academy.</p>
+            </div>
+          ) : (
+            filteredIdeas.map((idea) => {
+              const votes = Array.isArray(idea.votes) ? idea.votes : [];
+              const hasVoted = currentUser && votes.includes(currentUser.uid);
+
+              return (
+                <div key={idea.id} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
+                  <div className="flex items-start gap-4">
+                    {/* Upvote Pillar */}
+                    <button
+                      onClick={() => toggleVote(idea)}
+                      className={`flex flex-col items-center justify-center px-3.5 py-2.5 rounded-2xl border font-extrabold transition ${
+                        hasVoted
+                          ? 'bg-[#7957FF] text-white border-[#7957FF] shadow-md'
+                          : 'bg-[#F5F6FC] text-[#10152D] border-slate-200 hover:border-[#7957FF]'
+                      }`}
+                    >
+                      <span className="text-xs">▲</span>
+                      <span className="text-sm">{votes.length}</span>
+                    </button>
+
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#7957FF]/10 text-[#7957FF] text-[11px] font-bold">
+                          {idea.category}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() =>
+                              setReportTarget({
+                                targetType: 'idea',
+                                targetId: idea.id,
+                                targetPreview: idea.title,
+                                reportedUid: idea.authorUid
+                              })
+                            }
+                            className="p-1 text-slate-400 hover:text-red-600"
+                          >
+                            <Flag className="w-3.5 h-3.5" />
+                          </button>
+                          {(isAdmin || currentUser?.uid === idea.authorUid) && (
+                            <button
+                              onClick={() => deleteDoc(publicDoc('zyphor_ideas', idea.id))}
+                              className="p-1 text-slate-400 hover:text-red-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <h3 className="text-lg font-extrabold text-[#10152D]">{idea.title}</h3>
+                      <p className="text-sm text-slate-600 mt-1.5 whitespace-pre-line">{idea.description}</p>
+
+                      <div className="mt-3 text-xs text-slate-500">
+                        Proposed by{' '}
+                        <button
+                          onClick={() => navigateTo('profile', idea.authorUid)}
+                          className="font-bold text-[#10152D] hover:text-[#7957FF]"
+                        >
+                          {idea.authorName}
+                        </button>{' '}
+                        • {formatDate(idea.createdAtMs)}
+                      </div>
+
+                      {/* Comments */}
+                      <div className="mt-4 pt-3 border-t border-slate-100 space-y-2">
+                        {(idea.comments || []).map((c) => (
+                          <div key={c.id} className="bg-[#F5F6FC] rounded-xl px-3 py-2 text-xs">
+                            <span className="font-bold text-[#10152D]">{c.authorName}: </span>
+                            <span className="text-slate-700">{c.text}</span>
+                          </div>
+                        ))}
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={commentInputs[idea.id] || ''}
+                            onChange={(e) => setCommentInputs({ ...commentInputs, [idea.id]: e.target.value })}
+                            placeholder="Add feedback on this idea..."
+                            className="flex-1 rounded-xl border border-slate-200 bg-[#F5F6FC] px-3 py-1.5 text-xs"
+                          />
+                          <button
+                            onClick={() => handleIdeaComment(idea)}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#10152D] text-white text-xs font-bold"
+                          >
+                            Comment
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 5: STUDY GROUPS
+// ============================================================================
+function StudyGroupsPage({
+  groups,
+  currentUser,
+  isRegisteredMember,
+  requireMember,
+  checkSpamGuard,
+  notify,
+  navigateTo
+}) {
+  const [activeGroupId, setActiveGroupId] = useState(null);
+  const [topicInput, setTopicInput] = useState('');
+  const [resourceTitle, setResourceTitle] = useState('');
+  const [resourceUrl, setResourceUrl] = useState('');
+
+  const activeGroup = useMemo(
+    () => groups.find((g) => g.id === activeGroupId) || null,
+    [groups, activeGroupId]
+  );
+
+  const toggleJoinGroup = async (group) => {
+    if (!requireMember('join a study group')) return;
+    const members = Array.isArray(group.members) ? group.members : [];
+    const isMember = members.includes(currentUser.uid);
+    const updated = isMember
+      ? members.filter((id) => id !== currentUser.uid)
+      : [...members, currentUser.uid];
+    await updateDoc(publicDoc('zyphor_groups', group.id), { members: updated });
+    notify(isMember ? `Left ${group.name} Study Group` : `Joined ${group.name} Study Group!`);
+  };
+
+  const handlePostGroupTopic = async (e) => {
+    e.preventDefault();
+    if (!requireMember('post in a study group') || !activeGroup) return;
+    if (!checkSpamGuard(topicInput, 3)) return;
+
+    const existing = Array.isArray(activeGroup.discussions) ? activeGroup.discussions : [];
+    await updateDoc(publicDoc('zyphor_groups', activeGroup.id), {
+      discussions: [
+        {
+          id: 'gd_' + Date.now(),
+          authorUid: currentUser.uid,
+          authorName: currentUser.fullName,
+          text: topicInput.trim(),
+          createdAtMs: Date.now()
+        },
+        ...existing
+      ]
+    });
+    setTopicInput('');
+    notify('Discussion posted to group!');
+  };
+
+  const handleShareMaterial = async (e) => {
+    e.preventDefault();
+    if (!requireMember('share study materials') || !activeGroup) return;
+    if (!resourceTitle.trim() || !resourceUrl.trim()) return;
+
+    const existing = Array.isArray(activeGroup.resources) ? activeGroup.resources : [];
+    await updateDoc(publicDoc('zyphor_groups', activeGroup.id), {
+      resources: [
+        {
+          id: 'gr_' + Date.now(),
+          authorName: currentUser.fullName,
+          title: resourceTitle.trim(),
+          url: resourceUrl.trim(),
+          createdAtMs: Date.now()
+        },
+        ...existing
+      ]
+    });
+    setResourceTitle('');
+    setResourceUrl('');
+    notify('Study material added!');
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <div className="mb-8">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#10152D]">Academic Study Groups</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Join subject communities, discuss coursework, and exchange verified study materials.
+        </p>
+      </div>
+
+      {activeGroup ? (
+        <div className="space-y-6">
+          <button
+            onClick={() => setActiveGroupId(null)}
+            className="text-xs font-bold text-[#7957FF] hover:underline"
+          >
+            ← Back to All Study Groups
+          </button>
+
+          <div className="bg-[#10152D] text-white rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-[#A78BFA]">
+                Sheba Academy Subject Space
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold mt-1">{activeGroup.name}</h2>
+              <p className="text-sm text-slate-300 mt-1">{activeGroup.description}</p>
+            </div>
+            <button
+              onClick={() => toggleJoinGroup(activeGroup)}
+              className={`px-5 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap ${
+                currentUser && (activeGroup.members || []).includes(currentUser.uid)
+                  ? 'bg-white/15 text-white hover:bg-white/25'
+                  : 'bg-[#7957FF] text-white hover:bg-[#6540F5]'
+              }`}
+            >
+              {currentUser && (activeGroup.members || []).includes(currentUser.uid)
+                ? `Joined (${activeGroup.members.length})`
+                : `Join Group (${(activeGroup.members || []).length})`}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Group Discussions */}
+            <div className="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200/80 space-y-4">
+              <h3 className="font-extrabold text-lg text-[#10152D]">Group Topic Discussions</h3>
+              <form onSubmit={handlePostGroupTopic} className="flex gap-2">
+                <input
+                  type="text"
+                  value={topicInput}
+                  onChange={(e) => setTopicInput(e.target.value)}
+                  placeholder={`Ask or discuss a ${activeGroup.name} topic...`}
+                  className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-[#7957FF] text-white text-xs font-bold"
+                >
+                  Post
+                </button>
+              </form>
+
+              <div className="space-y-3 pt-2">
+                {(activeGroup.discussions || []).length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-6">
+                    No group discussions yet. Start the first conversation!
+                  </p>
+                ) : (
+                  (activeGroup.discussions || []).map((d) => (
+                    <div key={d.id} className="bg-[#F5F6FC] rounded-xl p-4">
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="font-bold text-[#10152D]">{d.authorName}</span>
+                        <span className="text-slate-400">{formatDate(d.createdAtMs)}</span>
+                      </div>
+                      <p className="text-sm text-slate-700">{d.text}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Study Materials */}
+            <div className="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200/80 space-y-4">
+              <h3 className="font-extrabold text-lg text-[#10152D]">Shared Study Materials</h3>
+              <form onSubmit={handleShareMaterial} className="space-y-2.5">
+                <input
+                  type="text"
+                  required
+                  value={resourceTitle}
+                  onChange={(e) => setResourceTitle(e.target.value)}
+                  placeholder="Material title (e.g., Chapter 4 Formula Sheet)"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs"
+                />
+                <input
+                  type="url"
+                  required
+                  value={resourceUrl}
+                  onChange={(e) => setResourceUrl(e.target.value)}
+                  placeholder="Resource link (https://...)"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-[#10152D] hover:bg-[#7957FF] text-white text-xs font-bold transition"
+                >
+                  Share Study Resource
+                </button>
+              </form>
+
+              <div className="space-y-2.5 pt-2">
+                {(activeGroup.resources || []).length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-6">
+                    No study materials shared yet.
+                  </p>
+                ) : (
+                  (activeGroup.resources || []).map((r) => (
+                    <a
+                      key={r.id}
+                      href={r.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block p-3.5 rounded-xl bg-[#F5F6FC] hover:bg-[#7957FF]/10 border border-slate-200 transition"
+                    >
+                      <div className="flex items-center justify-between text-xs font-bold text-[#7957FF]">
+                        <span>{r.title}</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">Shared by {r.authorName}</div>
+                    </a>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {groups.map((grp) => {
+            const members = Array.isArray(grp.members) ? grp.members : [];
+            const isMember = currentUser && members.includes(currentUser.uid);
+            return (
+              <div
+                key={grp.id}
+                className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-lg transition flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="w-10 h-10 rounded-xl bg-[#7957FF]/10 text-[#7957FF] flex items-center justify-center font-extrabold">
+                      {grp.name.slice(0, 2).toUpperCase()}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-500">
+                      {members.length} {members.length === 1 ? 'Member' : 'Members'}
+                    </span>
+                  </div>
+                  <h3 className="font-extrabold text-lg text-[#10152D]">{grp.name}</h3>
+                  <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">{grp.description}</p>
+                </div>
+
+                <div className="pt-5 mt-5 border-t border-slate-100 flex items-center gap-2">
+                  <button
+                    onClick={() => setActiveGroupId(grp.id)}
+                    className="flex-1 py-2.5 rounded-xl bg-[#10152D] hover:bg-[#7957FF] text-white text-xs font-bold transition"
+                  >
+                    Open Space
+                  </button>
+                  <button
+                    onClick={() => toggleJoinGroup(grp)}
+                    className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border transition ${
+                      isMember
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200 hover:border-[#7957FF] text-[#10152D]'
+                    }`}
+                  >
+                    {isMember ? 'Joined ✓' : 'Join'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 6: TEACHER CORNER
+// ============================================================================
+function TeacherCornerPage({
+  teacherPosts,
+  currentUser,
+  isRegisteredMember,
+  isAuthorizedTeacher,
+  isAdmin,
+  requireMember,
+  checkSpamGuard,
+  notify,
+  navigateTo
+}) {
+  const [selectedTab, setSelectedTab] = useState('All');
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState(TEACHER_CATEGORIES[0]);
+  const [content, setContent] = useState('');
+  const [resourceLink, setResourceLink] = useState('');
+
+  const handlePublish = async (e) => {
+    e.preventDefault();
+    if (!isAuthorizedTeacher) {
+      notify('Only verified teachers and administrators may publish in Teacher Corner.', 'error');
+      return;
+    }
+    if (!checkSpamGuard(title + content, 8)) return;
+
+    await addDoc(publicCol('zyphor_teacher_posts'), {
+      title: title.trim(),
+      category,
+      content: content.trim(),
+      resourceLink: resourceLink.trim(),
+      authorUid: currentUser.uid,
+      authorName: currentUser.fullName,
+      authorRole: currentUser.role,
+      createdAtMs: Date.now()
+    });
+    setTitle('');
+    setContent('');
+    setResourceLink('');
+    notify('Published to Teacher Corner!');
+  };
+
+  const filtered = useMemo(() => {
+    if (selectedTab === 'All') return teacherPosts;
+    return teacherPosts.filter((p) => p.category === selectedTab);
+  }, [teacherPosts, selectedTab]);
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      <div className="bg-[#10152D] text-white rounded-3xl p-8 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#7957FF]/30 text-purple-200 text-xs font-bold mb-2">
+            <GraduationCap className="w-4 h-4" /> Educator Hub — SHEBA ACADEMY
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold">Teacher Corner</h1>
+          <p className="text-sm text-slate-300 mt-1 max-w-2xl">
+            A dedicated academic space for verified educators to share teaching tips, learning resources, articles, and student support guidance.
+          </p>
+        </div>
+      </div>
+
+      {/* Category Tabs */}
+      <div className="flex gap-2 overflow-x-auto pb-3 mb-6">
+        {['All', ...TEACHER_CATEGORIES].map((t) => (
+          <button
+            key={t}
+            onClick={() => setSelectedTab(t)}
+            className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap ${
+              selectedTab === t
+                ? 'bg-[#7957FF] text-white'
+                : 'bg-white border border-slate-200 text-slate-600'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {/* Authorized Teacher Composer */}
+      {isAuthorizedTeacher && (
+        <form
+          onSubmit={handlePublish}
+          className="bg-white rounded-2xl p-6 border border-[#7957FF]/40 shadow-sm mb-8 space-y-4"
+        >
+          <div className="flex items-center gap-2 text-xs font-bold text-[#7957FF]">
+            <Award className="w-4 h-4" />
+            <span>Verified Educator Publisher</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Article or resource title..."
+              className="sm:col-span-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold"
+            >
+              {TEACHER_CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          <textarea
+            rows={4}
+            required
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="Write your teaching insight, lesson guide, or student support note..."
+            className="w-full rounded-xl border border-slate-300 p-3.5 text-sm"
+          />
+          <div className="flex flex-col sm:flex-row gap-3 justify-between">
+            <input
+              type="url"
+              value={resourceLink}
+              onChange={(e) => setResourceLink(e.target.value)}
+              placeholder="Optional curriculum or document URL"
+              className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-xs"
+            />
+            <button
+              type="submit"
+              className="px-6 py-2.5 rounded-xl bg-[#7957FF] hover:bg-[#6540F5] text-white text-xs font-bold"
+            >
+              Publish to Teacher Corner
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Teacher Posts List */}
+      {filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200">
+          <GraduationCap className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+          <h3 className="font-bold text-[#10152D]">No educator publications in "{selectedTab}" yet</h3>
+          <p className="text-xs text-slate-500 mt-1">
+            Verified Sheba Academy teachers can publish articles and teaching resources here.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {filtered.map((item) => (
+            <div key={item.id} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#7957FF]/10 text-[#7957FF] text-xs font-bold">
+                    {item.category}
+                  </span>
+                  {(isAdmin || currentUser?.uid === item.authorUid) && (
+                    <button
+                      onClick={() => deleteDoc(publicDoc('zyphor_teacher_posts', item.id))}
+                      className="text-slate-400 hover:text-red-600"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+                <h3 className="font-extrabold text-lg text-[#10152D] mb-2">{item.title}</h3>
+                <p className="text-sm text-slate-700 whitespace-pre-line mb-4">{item.content}</p>
+                {item.resourceLink && (
+                  <a
+                    href={item.resourceLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#7957FF] hover:underline mb-4"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Open Learning Material
+                  </a>
+                )}
+              </div>
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <button
+                  onClick={() => navigateTo('profile', item.authorUid)}
+                  className="font-bold text-[#10152D] hover:text-[#7957FF]"
+                >
+                  {item.authorName}
+                </button>
+                <span>{formatDate(item.createdAtMs)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 7: ANNOUNCEMENTS
+// ============================================================================
+function AnnouncementsPage({
+  announcements,
+  currentUser,
+  isAuthorizedTeacher,
+  isAdmin,
+  checkSpamGuard,
+  notify
+}) {
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState(ANNOUNCEMENT_CATEGORIES[0]);
+  const [body, setBody] = useState('');
+  const [filterCat, setFilterCat] = useState('All');
+
+  const handlePublishAnnouncement = async (e) => {
+    e.preventDefault();
+    if (!isAuthorizedTeacher) {
+      notify('Only authorized teachers and administrators can publish announcements.', 'error');
+      return;
+    }
+    if (!checkSpamGuard(title + body, 6)) return;
+
+    await addDoc(publicCol('zyphor_announcements'), {
+      title: title.trim(),
+      category,
+      body: body.trim(),
+      authorUid: currentUser.uid,
+      authorName: currentUser.fullName,
+      authorRole: currentUser.role,
+      createdAtMs: Date.now()
+    });
+    setTitle('');
+    setBody('');
+    notify('Official announcement published!');
+  };
+
+  const filtered = useMemo(() => {
+    if (filterCat === 'All') return announcements;
+    return announcements.filter((a) => a.category === filterCat);
+  }, [announcements, filterCat]);
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <div className="mb-8">
+        <span className="text-xs font-extrabold uppercase tracking-widest text-[#7957FF]">
+          Official Noticeboard
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#10152D] mt-1">
+          Sheba Academy & ZYPHOR Announcements
+        </h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Verified updates on school schedules, educational events, examination updates, and community news.
+        </p>
+      </div>
+
+      {/* Category Filter */}
+      <div className="flex gap-2 overflow-x-auto pb-3 mb-6">
+        {['All', ...ANNOUNCEMENT_CATEGORIES].map((c) => (
+          <button
+            key={c}
+            onClick={() => setFilterCat(c)}
+            className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap ${
+              filterCat === c
+                ? 'bg-[#10152D] text-white'
+                : 'bg-white border border-slate-200 text-slate-600'
+            }`}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+
+      {/* Authorized Publisher Box */}
+      {isAuthorizedTeacher && (
+        <form
+          onSubmit={handlePublishAnnouncement}
+          className="bg-white rounded-2xl p-6 border-2 border-[#7957FF]/30 shadow-sm mb-8 space-y-4"
+        >
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[#7957FF] uppercase">
+            <Megaphone className="w-4 h-4" />
+            <span>Publish Official Notice</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Announcement headline..."
+              className="sm:col-span-2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold"
+            >
+              {ANNOUNCEMENT_CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          <textarea
+            rows={3}
+            required
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder="Write the full announcement details..."
+            className="w-full rounded-xl border border-slate-300 p-3.5 text-sm"
+          />
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-[#7957FF] text-white text-xs font-bold"
+            >
+              Publish Announcement
+            </button>
+          </div>
+        </form>
+      )}
+
+      {filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200">
+          <Megaphone className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+          <h3 className="font-bold text-[#10152D]">No announcements in this category</h3>
+          <p className="text-xs text-slate-500 mt-1">Official notices from Sheba Academy will appear here.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filtered.map((ann) => (
+            <div key={ann.id} className="bg-white rounded-2xl p-6 border-l-4 border-l-[#7957FF] border border-slate-200/80 shadow-sm">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="px-2.5 py-1 rounded-lg bg-[#7957FF]/10 text-[#7957FF] text-xs font-bold">
+                  {ann.category}
+                </span>
+                <div className="flex items-center gap-3 text-xs text-slate-400">
+                  <span>{formatDate(ann.createdAtMs)}</span>
+                  {(isAdmin || currentUser?.uid === ann.authorUid) && (
+                    <button
+                      onClick={() => deleteDoc(publicDoc('zyphor_announcements', ann.id))}
+                      className="text-slate-400 hover:text-red-600"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <h3 className="text-lg font-extrabold text-[#10152D]">{ann.title}</h3>
+              <p className="text-sm text-slate-700 mt-2 whitespace-pre-line">{ann.body}</p>
+              <div className="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500">
+                Issued by <strong className="text-[#10152D]">{ann.authorName}</strong> ({ann.authorRole})
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 8: PRIVATE MESSAGING
+// ============================================================================
+function MessagingPage({
+  usersList,
+  messages,
+  currentUser,
+  isRegisteredMember,
+  requireMember,
+  checkSpamGuard,
+  notify,
+  setReportTarget,
+  navigateTo
+}) {
+  const [selectedPeerUid, setSelectedPeerUid] = useState(null);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [messageText, setMessageText] = useState('');
+
+  if (!isRegisteredMember) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center">
+        <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm">
+          <Lock className="w-12 h-12 text-[#7957FF] mx-auto mb-3" />
+          <h2 className="text-xl font-extrabold text-[#10152D]">Private Educational Messaging</h2>
+          <p className="text-sm text-slate-600 mt-2 mb-6">
+            Sign in with your ZYPHOR account to message classmates, teachers, and study partners securely.
+          </p>
+          <button
+            onClick={() => requireMember('access messages')}
+            className="px-6 py-3 rounded-xl bg-[#7957FF] text-white text-sm font-bold"
+          >
+            Sign In to Continue
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const availablePeers = useMemo(() => {
+    return usersList.filter(
+      (u) =>
+        u.uid !== currentUser.uid &&
+        !u.suspended &&
+        (u.fullName?.toLowerCase().includes(memberSearch.toLowerCase()) ||
+          u.role?.toLowerCase().includes(memberSearch.toLowerCase()))
+    );
+  }, [usersList, currentUser, memberSearch]);
+
+  const selectedPeer = usersList.find((u) => u.uid === selectedPeerUid) || null;
+  const blockedUsers = Array.isArray(currentUser.blockedUsers) ? currentUser.blockedUsers : [];
+  const isPeerBlocked = selectedPeer && blockedUsers.includes(selectedPeer.uid);
+  const amIBlockedByPeer =
+    selectedPeer && Array.isArray(selectedPeer.blockedUsers) && selectedPeer.blockedUsers.includes(currentUser.uid);
+
+  const conversation = useMemo(() => {
+    if (!selectedPeer) return [];
+    return messages.filter(
+      (m) =>
+        (m.senderUid === currentUser.uid && m.recipientUid === selectedPeer.uid) ||
+        (m.senderUid === selectedPeer.uid && m.recipientUid === currentUser.uid)
+    );
+  }, [messages, currentUser, selectedPeer]);
+
+  // Mark incoming messages as read when opening conversation
+  useEffect(() => {
+    if (!selectedPeer || !currentUser) return;
+    conversation.forEach((m) => {
+      if (m.recipientUid === currentUser.uid && !m.read) {
+        updateDoc(publicDoc('zyphor_messages', m.id), { read: true }).catch(() => {});
+      }
+    });
+  }, [conversation, selectedPeer, currentUser]);
+
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    if (!selectedPeer || isPeerBlocked || amIBlockedByPeer) return;
+    if (!checkSpamGuard(messageText, 1)) return;
+
+    await addDoc(publicCol('zyphor_messages'), {
+      senderUid: currentUser.uid,
+      senderName: currentUser.fullName,
+      recipientUid: selectedPeer.uid,
+      recipientName: selectedPeer.fullName,
+      text: messageText.trim(),
+      read: false,
+      createdAtMs: Date.now()
+    });
+    setMessageText('');
+  };
+
+  const toggleBlockPeer = async () => {
+    if (!selectedPeer) return;
+    const updated = isPeerBlocked
+      ? blockedUsers.filter((id) => id !== selectedPeer.uid)
+      : [...blockedUsers, selectedPeer.uid];
+    await updateDoc(publicDoc('zyphor_users', currentUser.uid), { blockedUsers: updated });
+    notify(isPeerBlocked ? `Unblocked ${selectedPeer.fullName}` : `Blocked ${selectedPeer.fullName}`);
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      <div className="mb-6">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#10152D]">Private Messages</h1>
+        <p className="text-sm text-slate-600">
+          Direct student-to-student, student-to-teacher, and teacher-to-teacher communication with built-in safety controls.
+        </p>
+      </div>
+
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[520px]">
+        {/* Member Directory Sidebar */}
+        <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col">
+          <div className="p-4 border-b border-slate-100">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+              <input
+                type="text"
+                value={memberSearch}
+                onChange={(e) => setMemberSearch(e.target.value)}
+                placeholder="Search members or teachers..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#F5F6FC] text-xs border border-slate-200"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+            {availablePeers.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-500">
+                No other registered members found yet.
+              </div>
+            ) : (
+              availablePeers.map((peer) => {
+                const unread = messages.filter(
+                  (m) => m.senderUid === peer.uid && m.recipientUid === currentUser.uid && !m.read
+                ).length;
+
+                return (
+                  <button
+                    key={peer.uid}
+                    onClick={() => setSelectedPeerUid(peer.uid)}
+                    className={`w-full p-4 flex items-center gap-3 text-left transition ${
+                      selectedPeerUid === peer.uid ? 'bg-[#7957FF]/10' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    <Avatar user={peer} size="sm" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-xs text-[#10152D] truncate">{peer.fullName}</span>
+                        {unread > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#7957FF] text-white text-[10px] font-bold">
+                            {unread}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-slate-500">{peer.role}</span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Conversation Thread */}
+        <div className="md:col-span-8 flex flex-col">
+          {selectedPeer ? (
+            <>
+              {/* Thread Header */}
+              <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-[#F5F6FC]/50">
+                <div
+                  onClick={() => navigateTo('profile', selectedPeer.uid)}
+                  className="flex items-center gap-3 cursor-pointer"
+                >
+                  <Avatar user={selectedPeer} size="sm" />
+                  <div>
+                    <div className="font-bold text-sm text-[#10152D]">{selectedPeer.fullName}</div>
+                    <RoleBadge role={selectedPeer.role} verifiedTeacher={selectedPeer.verifiedTeacher} />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={toggleBlockPeer}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                      isPeerBlocked
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                        : 'bg-white border-slate-200 text-slate-700 hover:border-red-400 hover:text-red-600'
+                    }`}
+                  >
+                    {isPeerBlocked ? 'Unblock User' : 'Block User'}
+                  </button>
+                  <button
+                    onClick={() =>
+                      setReportTarget({
+                        targetType: 'message_user',
+                        targetId: selectedPeer.uid,
+                        targetPreview: `Direct message conversation with ${selectedPeer.fullName}`,
+                        reportedUid: selectedPeer.uid
+                      })
+                    }
+                    className="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-red-600"
+                    title="Report Conversation"
+                  >
+                    <Flag className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Messages Feed */}
+              <div className="flex-1 p-5 overflow-y-auto space-y-3 bg-[#F5F6FC]/30 max-h-[360px]">
+                {conversation.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-12">
+                    Start your educational conversation with {selectedPeer.fullName}.
+                  </p>
+                ) : (
+                  conversation.map((m) => {
+                    const mine = m.senderUid === currentUser.uid;
+                    return (
+                      <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                        <div
+                          className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
+                            mine
+                              ? 'bg-[#7957FF] text-white rounded-br-sm'
+                              : 'bg-white border border-slate-200 text-[#10152D] rounded-bl-sm'
+                          }`}
+                        >
+                          <p className="whitespace-pre-line">{m.text}</p>
+                          <span
+                            className={`block text-[10px] mt-1 ${
+                              mine ? 'text-purple-200' : 'text-slate-400'
+                            }`}
+                          >
+                            {formatDate(m.createdAtMs)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Input Box */}
+              {isPeerBlocked || amIBlockedByPeer ? (
+                <div className="p-4 bg-red-50 text-red-700 text-xs font-semibold text-center border-t border-red-100">
+                  Messaging is disabled because one of the participants has blocked this conversation.
+                </div>
+              ) : (
+                <form onSubmit={handleSendMessage} className="p-4 border-t border-slate-200 flex gap-2">
+                  <input
+                    type="text"
+                    value={messageText}
+                    onChange={(e) => setMessageText(e.target.value)}
+                    placeholder={`Message ${selectedPeer.fullName}...`}
+                    className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#7957FF]"
+                  />
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-xl bg-[#7957FF] hover:bg-[#6540F5] text-white font-bold text-sm flex items-center gap-1.5"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>Send</span>
+                  </button>
+                </form>
+              )}
+            </>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400">
+              <Mail className="w-12 h-12 mb-3 text-slate-300" />
+              <p className="text-sm font-semibold text-slate-600">Select a member to open conversation</p>
+              <p className="text-xs mt-1">All private messages are protected with block & report controls.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 9: USER PROFILES
+// ============================================================================
+function UserProfilePage({
+  targetUid,
+  usersList,
+  currentUser,
+  posts,
+  ideas,
+  groups,
+  notify,
+  navigateTo
+}) {
+  const profileUser = usersList.find((u) => u.uid === targetUid) || currentUser;
+  const isOwnProfile = currentUser && profileUser && currentUser.uid === profileUser.uid;
+
+  const [editing, setEditing] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [bio, setBio] = useState('');
+  const [interests, setInterests] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+
+  useEffect(() => {
+    if (profileUser) {
+      setFullName(profileUser.fullName || '');
+      setBio(profileUser.bio || '');
+      setInterests((profileUser.interests || []).join(', '));
+      setAvatarUrl(profileUser.avatarUrl || '');
+    }
+  }, [profileUser]);
+
+  if (!profileUser) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center">
+        <p className="text-slate-600 text-sm">Member profile not found.</p>
+      </div>
+    );
+  }
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    if (!isOwnProfile) return;
+    const interestList = interests
+      .split(',')
+      .map((i) => i.trim())
+      .filter(Boolean);
+
+    await updateDoc(publicDoc('zyphor_users', currentUser.uid), {
+      fullName: fullName.trim() || currentUser.fullName,
+      bio: bio.trim(),
+      interests: interestList,
+      avatarUrl: avatarUrl.trim()
+    });
+    setEditing(false);
+    notify('Profile updated successfully!');
+  };
+
+  const userPosts = posts.filter((p) => p.authorUid === profileUser.uid);
+  const userIdeas = ideas.filter((i) => i.authorUid === profileUser.uid);
+  const userGroups = groups.filter((g) => (g.members || []).includes(profileUser.uid));
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+      {/* Profile Header Card */}
+      <div className="bg-white rounded-3xl overflow-hidden border border-slate-200/80 shadow-sm">
+        <div className="h-32 bg-gradient-to-r from-[#10152D] via-[#252E63] to-[#7957FF]" />
+        <div className="px-6 sm:px-8 pb-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 mb-4">
+            <div className="flex items-end gap-4">
+              <div className="ring-4 ring-white rounded-full">
+                <Avatar user={profileUser} size="xl" />
+              </div>
+              <div className="pb-1">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#10152D]">{profileUser.fullName}</h1>
+                <div className="mt-1">
+                  <RoleBadge
+                    role={profileUser.role}
+                    verifiedTeacher={profileUser.verifiedTeacher}
+                    isOwner={profileUser.isOwner}
+                    email={profileUser.email}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {isOwnProfile ? (
+              <button
+                onClick={() => setEditing(!editing)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#10152D] hover:bg-[#7957FF] text-white text-xs font-bold transition"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>{editing ? 'Close Editor' : 'Edit Profile'}</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => navigateTo('messages')}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#7957FF] text-white text-xs font-bold"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>Send Message</span>
+              </button>
+            )}
+          </div>
+
+          {editing ? (
+            <form onSubmit={handleSaveProfile} className="mt-6 pt-6 border-t border-slate-100 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Profile Picture URL</label>
+                  <input
+                    type="url"
+                    value={avatarUrl}
+                    onChange={(e) => setAvatarUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Short Biography</label>
+                <textarea
+                  rows={3}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Share your academic focus, grade/subject, or learning goals..."
+                  className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Academic Interests (comma separated)
+                </label>
+                <input
+                  type="text"
+                  value={interests}
+                  onChange={(e) => setInterests(e.target.value)}
+                  placeholder="Physics, Robotics, Literature, Debate"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-xl bg-[#7957FF] text-white text-xs font-bold"
+              >
+                Save Changes
+              </button>
+            </form>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm text-slate-700">
+                {profileUser.bio || 'This member has not added a biography yet.'}
+              </p>
+
+              {Array.isArray(profileUser.interests) && profileUser.interests.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {profileUser.interests.map((tag, i) => (
+                    <span
+                      key={i}
+                      className="px-3 py-1 rounded-full bg-[#F5F6FC] border border-slate-200 text-xs font-semibold text-[#10152D]"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Activity Columns: Posts, Shared Ideas, Study Groups */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80">
+          <h3 className="font-extrabold text-sm text-[#10152D] mb-3">
+            Community Posts ({userPosts.length})
+          </h3>
+          {userPosts.length === 0 ? (
+            <p className="text-xs text-slate-400">No posts published yet.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {userPosts.map((p) => (
+                <div key={p.id} className="p-3 rounded-xl bg-[#F5F6FC] text-xs">
+                  <span className="font-bold text-[#7957FF] block mb-1">{p.category}</span>
+                  <p className="text-slate-700 line-clamp-2">{p.content}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80">
+          <h3 className="font-extrabold text-sm text-[#10152D] mb-3">
+            Shared Ideas ({userIdeas.length})
+          </h3>
+          {userIdeas.length === 0 ? (
+            <p className="text-xs text-slate-400">No ideas submitted yet.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {userIdeas.map((i) => (
+                <div key={i.id} className="p-3 rounded-xl bg-[#F5F6FC] text-xs">
+                  <div className="font-bold text-[#10152D]">{i.title}</div>
+                  <span className="text-[11px] text-slate-500">{i.votes?.length || 0} votes</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80">
+          <h3 className="font-extrabold text-sm text-[#10152D] mb-3">
+            Study Groups ({userGroups.length})
+          </h3>
+          {userGroups.length === 0 ? (
+            <p className="text-xs text-slate-400">Not enrolled in any study groups yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {userGroups.map((g) => (
+                <button
+                  key={g.id}
+                  onClick={() => navigateTo('studygroups')}
+                  className="w-full text-left p-3 rounded-xl bg-[#F5F6FC] hover:bg-[#7957FF]/10 text-xs font-bold text-[#10152D]"
+                >
+                  {g.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 10: ABOUT ZYPHOR
+// ============================================================================
+function AboutPage({ navigateTo, setAuthMode }) {
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-12">
+      <div className="bg-[#10152D] text-white rounded-3xl p-8 sm:p-14 text-center relative overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,#7957FF33,transparent_65%)]" />
+        <div className="relative z-10 max-w-3xl mx-auto space-y-4">
+          <span className="text-xs font-extrabold uppercase tracking-widest text-[#A78BFA]">
+            An Education Community by SHEBA ACADEMY
+          </span>
+          <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight">
+            More Than a Website. A Community of Ideas.
+          </h1>
+          <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+            ZYPHOR was created by Sheba Academy to unite students, educators, university scholars, and curious minds in one open digital learning environment where dialogue sparks discovery.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-[#7957FF]/10 text-[#7957FF] flex items-center justify-center mb-4">
+            <Sparkles className="w-6 h-6" />
+          </div>
+          <h2 className="text-xl font-extrabold text-[#10152D] mb-3">Our Mission</h2>
+          <p className="text-slate-600 leading-relaxed text-sm sm:text-base">
+            "To make knowledge accessible, encourage creativity and create a community where every voice matters."
+          </p>
+        </div>
+
+        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-[#10152D]/10 text-[#10152D] flex items-center justify-center mb-4">
+            <Globe className="w-6 h-6" />
+          </div>
+          <h2 className="text-xl font-extrabold text-[#10152D] mb-3">Our Vision</h2>
+          <p className="text-slate-600 leading-relaxed text-sm sm:text-base">
+            "To build an inclusive learning environment where people can connect, exchange ideas and grow together."
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-3xl p-8 border border-slate-200/80 text-center space-y-4">
+        <h3 className="text-2xl font-extrabold text-[#10152D]">Ready to Contribute Your Voice?</h3>
+        <p className="text-sm text-slate-600 max-w-xl mx-auto">
+          Whether you are a Sheba Academy student, a dedicated educator, or a lifelong learner, your ideas belong here.
+        </p>
+        <div className="flex justify-center gap-3 pt-2">
+          <button
+            onClick={() => {
+              setAuthMode('register');
+              navigateTo('auth');
+            }}
+            className="px-6 py-3 rounded-xl bg-[#7957FF] text-white text-sm font-bold"
+          >
+            Join ZYPHOR Today
+          </button>
+          <button
+            onClick={() => navigateTo('contact')}
+            className="px-6 py-3 rounded-xl bg-slate-100 text-[#10152D] text-sm font-bold"
+          >
+            Contact Sheba Academy
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 11: CONTACT
+// ============================================================================
+function ContactPage({ currentUser, checkSpamGuard, notify }) {
+  const [name, setName] = useState(currentUser?.fullName || '');
+  const [email, setEmail] = useState(currentUser?.email || '');
+  const [subject, setSubject] = useState('');
+  const [message, setMessage] = useState('');
+  const [sent, setSent] = useState(false);
+
+  const handleSubmitContact = async (e) => {
+    e.preventDefault();
+    if (!checkSpamGuard(message, 6)) return;
+
+    await addDoc(publicCol('zyphor_contact'), {
+      name: name.trim(),
+      email: email.trim(),
+      subject: subject.trim(),
+      message: message.trim(),
+      createdAtMs: Date.now()
+    });
+    setSent(true);
+    setSubject('');
+    setMessage('');
+    notify('Your message has been delivered to Sheba Academy.');
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
+      <div className="bg-white rounded-3xl p-8 sm:p-10 border border-slate-200/80 shadow-sm">
+        <span className="text-xs font-extrabold uppercase tracking-widest text-[#7957FF]">
+          Get in Touch
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#10152D] mt-1">
+          Contact ZYPHOR — SHEBA ACADEMY
+        </h1>
+        <p className="text-sm text-slate-600 mt-1 mb-6">
+          Have questions about institutional partnerships, teacher verification, or platform support? Send us a message directly.
+        </p>
+
+        {sent && (
+          <div className="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold">
+            Thank you! Your inquiry has been recorded and forwarded to the Sheba Academy administration team.
+          </div>
+        )}
+
+        <form onSubmit={handleSubmitContact} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your full name"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Subject</label>
+            <input
+              type="text"
+              required
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="How can we help?"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Message</label>
+            <textarea
+              rows={5}
+              required
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Write your message to Sheba Academy..."
+              className="w-full rounded-xl border border-slate-300 p-3.5 text-sm"
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="w-full sm:w-auto px-8 py-3 rounded-xl bg-[#7957FF] hover:bg-[#6540F5] text-white font-bold text-sm shadow-lg shadow-[#7957FF]/25 transition"
+          >
+            Send Message
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PAGE 12: AUTHENTICATION (LOGIN, REGISTER, PASSWORD RECOVERY)
+// ============================================================================
+function AuthPage({ authMode, setAuthMode, usersList, activeAdminInviteCode, notify, navigateTo }) {
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState('Student');
+  const [showAdminCodeField, setShowAdminCodeField] = useState(false);
+  const [adminInviteCode, setAdminInviteCode] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    if (password.length < 6) {
+      notify('Password must be at least 6 characters.', 'error');
+      return;
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const isOwner = isOwnerAccount(normalizedEmail);
+    const enteredCode = adminInviteCode.trim();
+    setLoading(true);
+    try {
+      let validInviteCode = activeAdminInviteCode || DEFAULT_ADMIN_INVITE_CODE;
+
+      // Also verify latest Firestore settings/adminConfig document if present
+      try {
+        const configSnap = await getDoc(publicDoc('settings', 'adminConfig'));
+        if (configSnap.exists() && configSnap.data()?.inviteCode) {
+          validInviteCode = String(configSnap.data().inviteCode).trim();
+        }
+      } catch {
+        // Fallback to activeAdminInviteCode / DEFAULT_ADMIN_INVITE_CODE
+      }
+
+      // Validate optional invite code if entered (unless registering with primary Owner email)
+      if (enteredCode && enteredCode !== validInviteCode && !isOwner) {
+        notify('Invalid Admin Invite Code. Please check the code or leave the field blank.', 'error');
+        setLoading(false);
+        return;
+      }
+
+      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      await updateProfile(cred.user, { displayName: fullName.trim() });
+
+      const grantsAdmin = isOwner || Boolean(enteredCode && enteredCode === validInviteCode);
+      const finalRole = grantsAdmin ? 'Admin' : role;
+
+      await setDoc(publicDoc('zyphor_users', cred.user.uid), {
+        uid: cred.user.uid,
+        fullName: fullName.trim(),
+        email: email.trim(),
+        role: finalRole,
+        verified: grantsAdmin,
+        verifiedTeacher: grantsAdmin,
+        isOwner,
+        suspended: false,
+        bio: '',
+        interests: [],
+        avatarUrl: '',
+        blockedUsers: [],
+        createdAtMs: Date.now()
+      });
+
+      notify(
+        isOwner
+          ? 'Welcome, Platform Owner! Super Admin control is active.'
+          : grantsAdmin
+          ? 'Welcome to ZYPHOR! Verified Admin privileges unlocked.'
+          : 'Welcome to ZYPHOR — Sheba Academy!'
+      );
+      navigateTo(grantsAdmin ? 'admin' : 'home');
+    } catch (err) {
+      notify(err.message || 'Registration failed.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      const isOwner = isOwnerAccount(cred.user.email || email);
+      // Ensure user profile doc exists and enforce Owner privileges if applicable
+      const snap = await getDoc(publicDoc('zyphor_users', cred.user.uid));
+      if (!snap.exists()) {
+        await setDoc(publicDoc('zyphor_users', cred.user.uid), {
+          uid: cred.user.uid,
+          fullName: cred.user.displayName || email.split('@')[0],
+          email: cred.user.email,
+          role: isOwner ? 'Admin' : 'Student',
+          verified: isOwner,
+          verifiedTeacher: isOwner,
+          isOwner,
+          suspended: false,
+          bio: '',
+          interests: [],
+          avatarUrl: '',
+          blockedUsers: [],
+          createdAtMs: Date.now()
+        });
+      } else if (isOwner) {
+        await updateDoc(publicDoc('zyphor_users', cred.user.uid), {
+          role: 'Admin',
+          verified: true,
+          verifiedTeacher: true,
+          isOwner: true,
+          suspended: false
+        });
+      }
+      notify(isOwner ? 'Signed in as Platform Owner & Super Admin!' : 'Signed in successfully!');
+      navigateTo(isOwner ? 'admin' : 'home');
+    } catch (err) {
+      notify('Invalid email or password.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePasswordReset = async (e) => {
+    e.preventDefault();
+    if (!email.trim()) {
+      notify('Please enter your registered email address.', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      notify('Password recovery instructions sent to your email.');
+      setAuthMode('login');
+    } catch (err) {
+      notify(err.message || 'Could not send reset email.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-md mx-auto px-4 py-12">
+      <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-xl">
+        <div className="flex justify-center mb-6">
+          <ZyphorLogo />
+        </div>
+
+        {/* Mode Switcher */}
+        {authMode !== 'reset' && (
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#F5F6FC] mb-6">
+            <button
+              type="button"
+              onClick={() => setAuthMode('login')}
+              className={`py-2 rounded-xl text-xs font-bold transition ${
+                authMode === 'login' ? 'bg-white text-[#10152D] shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthMode('register')}
+              className={`py-2 rounded-xl text-xs font-bold transition ${
+                authMode === 'register' ? 'bg-white text-[#10152D] shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              Join ZYPHOR
+            </button>
+          </div>
+        )}
+
+        {authMode === 'login' && (
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="student@shebaacademy.edu"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Password</label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setAuthMode('reset')}
+                className="text-xs font-semibold text-[#7957FF] hover:underline"
+              >
+                Forgot password?
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-[#7957FF] hover:bg-[#6540F5] text-white font-bold text-sm shadow-lg shadow-[#7957FF]/25 transition"
+            >
+              {loading ? 'Signing in...' : 'Sign In to ZYPHOR'}
+            </button>
+          </form>
+        )}
+
+        {authMode === 'register' && (
+          <form onSubmit={handleRegister} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
+              <input
+                type="text"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="e.g., Selamawit Tesfaye"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">I am joining as a</label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold"
+              >
+                <option value="Student">Student</option>
+                <option value="Teacher">Teacher / Educator</option>
+                <option value="General Public">General Public / Lifelong Learner</option>
+              </select>
+              {role === 'Teacher' && (
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Teacher accounts receive official publishing badges once verified by a Sheba Academy administrator.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Password</label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+
+            {/* Collapsible Optional Admin Invite Code Section */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAdminCodeField((prev) => {
+                    if (prev) setAdminInviteCode('');
+                    return !prev;
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7957FF] hover:text-[#10152D] transition"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>
+                  {showAdminCodeField
+                    ? 'Hide Admin Invite Code'
+                    : 'Have an Admin Invite Code? (Optional)'}
+                </span>
+              </button>
+
+              {showAdminCodeField && (
+                <div className="mt-2 p-3 rounded-xl bg-[#F5F6FC] border border-[#7957FF]/30 space-y-1.5">
+                  <label className="block text-xs font-bold text-[#10152D]">
+                    Admin Invite Code (Optional)
+                  </label>
+                  <input
+                    type="password"
+                    value={adminInviteCode}
+                    onChange={(e) => setAdminInviteCode(e.target.value)}
+                    placeholder="Enter Sheba Academy Admin Invite Code"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#7957FF]"
+                  />
+                  <p className="text-[11px] text-slate-500">
+                    Leave blank to register with your selected role above.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-[#7957FF] hover:bg-[#6540F5] text-white font-bold text-sm shadow-lg shadow-[#7957FF]/25 transition"
+            >
+              {loading ? 'Creating Account...' : 'Create ZYPHOR Account'}
+            </button>
+          </form>
+        )}
+
+        {authMode === 'reset' && (
+          <form onSubmit={handlePasswordReset} className="space-y-4">
+            <h2 className="font-bold text-lg text-[#10152D]">Reset Your Password</h2>
+            <p className="text-xs text-slate-600">
+              Enter your registered email address and we will send you a password recovery link.
+            </p>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Your email address"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-[#7957FF] text-white font-bold text-sm"
+            >
+              Send Recovery Email
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthMode('login')}
+              className="w-full text-xs font-semibold text-slate-500 hover:text-[#10152D]"
+            >
+              ← Back to Sign In
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// ADMINISTRATION DASHBOARD
+// ============================================================================
+function AdminDashboardPage({
+  usersList,
+  posts,
+  discussions,
+  ideas,
+  reports,
+  announcements,
+  groups,
+  contactInquiries,
+  currentUser,
+  isCurrentUserOwner,
+  activeAdminInviteCode,
+  notify,
+  navigateTo
+}) {
+  const [tab, setTab] = useState('members');
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupDesc, setNewGroupDesc] = useState('');
+  const [inviteCodeDraft, setInviteCodeDraft] = useState(activeAdminInviteCode || DEFAULT_ADMIN_INVITE_CODE);
+  const [showInviteCode, setShowInviteCode] = useState(false);
+  const [savingCode, setSavingCode] = useState(false);
+
+  useEffect(() => {
+    setInviteCodeDraft(activeAdminInviteCode || DEFAULT_ADMIN_INVITE_CODE);
+  }, [activeAdminInviteCode]);
+
+  const handleSaveInviteCode = async (e) => {
+    e.preventDefault();
+    const cleaned = inviteCodeDraft.trim();
+    if (cleaned.length < 4) {
+      notify('Admin Invite Code must be at least 4 characters.', 'error');
+      return;
+    }
+    setSavingCode(true);
+    try {
+      await setDoc(
+        publicDoc('settings', 'adminConfig'),
+        {
+          inviteCode: cleaned,
+          updatedBy: currentUser?.email || OWNER_EMAIL,
+          updatedAtMs: Date.now()
+        },
+        { merge: true }
+      );
+      notify('Active Admin Invite Code updated successfully!');
+    } catch (err) {
+      notify('Failed to update Admin Invite Code.', 'error');
+    } finally {
+      setSavingCode(false);
+    }
+  };
+
+  const handleCreateGroup = async (e) => {
+    e.preventDefault();
+    if (!newGroupName.trim()) return;
+    await addDoc(publicCol('zyphor_groups'), {
+      name: newGroupName.trim(),
+      subject: newGroupName.trim(),
+      description: newGroupDesc.trim() || 'Official Sheba Academy study group.',
+      members: [],
+      discussions: [],
+      resources: [],
+      createdAtMs: Date.now()
+    });
+    setNewGroupName('');
+    setNewGroupDesc('');
+    notify('New Study Group created!');
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="bg-[#10152D] text-white rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-bold text-[#A78BFA] uppercase">
+            <Shield className="w-4 h-4" />
+            <span>Sheba Academy Platform Governance</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">ZYPHOR Administrator Dashboard</h1>
+          <p className="text-xs text-slate-300 mt-1">
+            Designated Platform Owner: <strong className="text-amber-300">{OWNER_EMAIL}</strong>
+          </p>
+        </div>
+        {isCurrentUserOwner && (
+          <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-[#7957FF] to-indigo-600 text-white text-xs font-extrabold border border-amber-300/50 shadow-lg self-start sm:self-center">
+            <Award className="w-4 h-4 text-amber-300" /> Owner / Super Admin Access
+          </span>
+        )}
+      </div>
+
+      {/* Admin Invite Code & Owner Controls Card */}
+      <div className="bg-white rounded-2xl p-6 border border-[#7957FF]/30 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-1 max-w-xl">
+            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#7957FF]">
+              <Lock className="w-4 h-4" />
+              <span>Admin Invite Code & Owner Controls</span>
+            </div>
+            <h2 className="text-lg font-extrabold text-[#10152D]">
+              Staff & Administrator Registration Code
+            </h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Share this invite code with authorized Sheba Academy administrators so they can unlock Admin privileges during registration. Rotate it anytime to revoke older invite codes.
+            </p>
+          </div>
+
+          <form onSubmit={handleSaveInviteCode} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="relative">
+              <input
+                type={showInviteCode ? 'text' : 'password'}
+                value={inviteCodeDraft}
+                onChange={(e) => setInviteCodeDraft(e.target.value)}
+                placeholder="Enter active invite code"
+                className="w-full sm:w-64 rounded-xl border border-slate-300 bg-[#F5F6FC] px-3.5 py-2.5 pr-16 text-xs font-mono font-bold text-[#10152D] focus:outline-none focus:ring-2 focus:ring-[#7957FF]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowInviteCode(!showInviteCode)}
+                className="absolute right-2.5 top-2 text-[11px] font-bold text-[#7957FF] hover:underline"
+              >
+                {showInviteCode ? 'Hide' : 'Show'}
+              </button>
+            </div>
+            <button
+              type="submit"
+              disabled={savingCode}
+              className="px-4 py-2.5 rounded-xl bg-[#7957FF] hover:bg-[#6540F5] text-white text-xs font-bold shadow-sm transition whitespace-nowrap"
+            >
+              {savingCode ? 'Saving...' : 'Update Invite Code'}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {/* Admin Tabs */}
+      <div className="flex gap-2 overflow-x-auto pb-2">
+        {[
+          { id: 'members', label: `Members (${usersList.length})` },
+          { id: 'reports', label: `Reports (${reports.filter((r) => r.status === 'open').length} Open)` },
+          { id: 'moderation', label: `Content (${posts.length + discussions.length + ideas.length})` },
+          { id: 'groups', label: `Study Groups (${groups.length})` },
+          { id: 'inquiries', label: `Contact Inbox (${contactInquiries.length})` }
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap ${
+              tab === t.id ? 'bg-[#7957FF] text-white' : 'bg-white border border-slate-200 text-slate-700'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: MEMBERS MANAGEMENT */}
+      {tab === 'members' && (
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+              <tr>
+                <th className="p-4">Member</th>
+                <th className="p-4">Role</th>
+                <th className="p-4">Status</th>
+                <th className="p-4 text-right">Governance Controls</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {usersList.map((u) => {
+                const targetIsOwner = Boolean(u.isOwner || isOwnerAccount(u.email));
+                return (
+                  <tr key={u.uid} className="hover:bg-slate-50/60">
+                    <td className="p-4">
+                      <div className="font-bold text-[#10152D]">{u.fullName}</div>
+                      <div className="text-slate-400">{u.email}</div>
+                    </td>
+                    <td className="p-4">
+                      <RoleBadge
+                        role={u.role}
+                        verifiedTeacher={u.verifiedTeacher}
+                        isOwner={targetIsOwner}
+                        email={u.email}
+                      />
+                    </td>
+                    <td className="p-4">
+                      {u.suspended && !targetIsOwner ? (
+                        <span className="text-red-600 font-bold">Suspended</span>
+                      ) : (
+                        <span className="text-emerald-600 font-bold">Active</span>
+                      )}
+                    </td>
+                    <td className="p-4 text-right space-x-2">
+                      {targetIsOwner ? (
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                          <Shield className="w-3.5 h-3.5 text-amber-600" /> Protected Platform Owner
+                        </span>
+                      ) : (
+                        <>
+                          {u.role === 'Teacher' && (
+                            <button
+                              onClick={() =>
+                                updateDoc(publicDoc('zyphor_users', u.uid), {
+                                  verifiedTeacher: !u.verifiedTeacher
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-[#7957FF]/10 text-[#7957FF] font-bold"
+                            >
+                              {u.verifiedTeacher ? 'Revoke Verification' : 'Verify Teacher'}
+                            </button>
+                          )}
+                          <button
+                            onClick={() =>
+                              updateDoc(publicDoc('zyphor_users', u.uid), {
+                                role: u.role === 'Admin' ? 'Student' : 'Admin',
+                                verified: u.role !== 'Admin',
+                                verifiedTeacher: true
+                              })
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold"
+                          >
+                            {u.role === 'Admin' ? 'Demote Admin' : 'Make Admin'}
+                          </button>
+                          <button
+                            onClick={() =>
+                              updateDoc(publicDoc('zyphor_users', u.uid), {
+                                suspended: !u.suspended
+                              })
+                            }
+                            className={`px-2.5 py-1 rounded-lg font-bold ${
+                              u.suspended ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
+                            }`}
+                          >
+                            {u.suspended ? 'Reinstate' : 'Suspend'}
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* TAB 2: REPORTS QUEUE */}
+      {tab === 'reports' && (
+        <div className="space-y-3">
+          {reports.length === 0 ? (
+            <div className="bg-white rounded-2xl p-10 text-center text-xs text-slate-500 border border-slate-200">
+              No community reports submitted.
+            </div>
+          ) : (
+            reports.map((rep) => (
+              <div key={rep.id} className="bg-white rounded-2xl p-5 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${rep.status === 'open' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                      {rep.status}
+                    </span>
+                    <span className="text-xs font-bold text-[#10152D]">Type: {rep.targetType}</span>
+                    <span className="text-xs text-slate-400">Reported by {rep.reporterName}</span>
+                  </div>
+                  <p className="text-xs text-slate-700 font-semibold">Reason: {rep.reason}</p>
+                  <p className="text-xs text-slate-500 mt-1">Preview: "{rep.targetPreview}"</p>
+                </div>
+                <div className="flex gap-2">
+                  {rep.status === 'open' && (
+                    <button
+                      onClick={() => updateDoc(publicDoc('zyphor_reports', rep.id), { status: 'resolved' })}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+                    >
+                      Mark Resolved
+                    </button>
+                  )}
+                  <button
+                    onClick={() => deleteDoc(publicDoc('zyphor_reports', rep.id))}
+                    className="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: CONTENT MODERATION */}
+      {tab === 'moderation' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+            <h3 className="font-bold text-sm text-[#10152D]">Community Posts ({posts.length})</h3>
+            {posts.map((p) => (
+              <div key={p.id} className="p-3 rounded-xl bg-[#F5F6FC] flex items-start justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-bold">{p.authorName}: </span>
+                  <span className="text-slate-700 line-clamp-2">{p.content}</span>
+                </div>
+                <button
+                  onClick={() => deleteDoc(publicDoc('zyphor_posts', p.id))}
+                  className="text-red-600 font-bold whitespace-nowrap"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+            <h3 className="font-bold text-sm text-[#10152D]">Discussions & Ideas ({discussions.length + ideas.length})</h3>
+            {discussions.map((d) => (
+              <div key={d.id} className="p-3 rounded-xl bg-[#F5F6FC] flex items-start justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-bold">[Q&A] {d.title}</span>
+                </div>
+                <button
+                  onClick={() => deleteDoc(publicDoc('zyphor_discussions', d.id))}
+                  className="text-red-600 font-bold"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            {ideas.map((i) => (
+              <div key={i.id} className="p-3 rounded-xl bg-[#F5F6FC] flex items-start justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-bold">[Idea] {i.title}</span>
+                </div>
+                <button
+                  onClick={() => deleteDoc(publicDoc('zyphor_ideas', i.id))}
+                  className="text-red-600 font-bold"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: STUDY GROUPS MANAGER */}
+      {tab === 'groups' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <form onSubmit={handleCreateGroup} className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+            <h3 className="font-bold text-base text-[#10152D]">Create New Study Group</h3>
+            <input
+              type="text"
+              required
+              value={newGroupName}
+              onChange={(e) => setNewGroupName(e.target.value)}
+              placeholder="Subject or Group Name (e.g., Economics)"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+            <textarea
+              rows={3}
+              value={newGroupDesc}
+              onChange={(e) => setNewGroupDesc(e.target.value)}
+              placeholder="Group description..."
+              className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+            />
+            <button type="submit" className="px-5 py-2.5 rounded-xl bg-[#7957FF] text-white text-xs font-bold">
+              Create Group
+            </button>
+          </form>
+
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-2.5">
+            <h3 className="font-bold text-base text-[#10152D]">Active Groups</h3>
+            {groups.map((g) => (
+              <div key={g.id} className="flex items-center justify-between p-3 rounded-xl bg-[#F5F6FC] text-xs">
+                <span className="font-bold">{g.name} ({(g.members || []).length} members)</span>
+                <button
+                  onClick={() => deleteDoc(publicDoc('zyphor_groups', g.id))}
+                  className="text-red-600 font-bold"
+                >
+                  Delete
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: CONTACT INQUIRIES */}
+      {tab === 'inquiries' && (
+        <div className="space-y-3">
+          {contactInquiries.length === 0 ? (
+            <div className="bg-white rounded-2xl p-10 text-center text-xs text-slate-500 border border-slate-200">
+              No contact inquiries received yet.
+            </div>
+          ) : (
+            contactInquiries.map((inq) => (
+              <div key={inq.id} className="bg-white rounded-2xl p-5 border border-slate-200">
+                <div className="flex items-center justify-between text-xs mb-1">
+                  <span className="font-bold text-[#10152D]">{inq.subject}</span>
+                  <span className="text-slate-400">{formatDate(inq.createdAtMs)}</span>
+                </div>
+                <div className="text-xs text-[#7957FF] font-semibold mb-2">
+                  From: {inq.name} ({inq.email})
+                </div>
+                <p className="text-sm text-slate-700">{inq.message}</p>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+```
