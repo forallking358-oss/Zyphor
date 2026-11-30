@@ -1,2 +1,2 @@
 # Zyphor
-Zy
+school
